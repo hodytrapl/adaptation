@@ -28,10 +28,33 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	chiMiddleware "github.com/go-chi/chi/v5/middleware"
+	httpSwagger "github.com/swaggo/http-swagger/v2"
+
+	docs "task-manager/docs"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
+// Package main Task Manager API.
+//
+// @title           Task Manager API
+// @version         1.0
+// @description     API для управления задачами, отзывами, событиями и пользователями.
+// @termsOfService  http://swagger.io/terms/
+//
+// @contact.name   API Support
+// @contact.email  support@task-manager.local
+//
+// @license.name  Apache 2.0
+// @license.url   http://www.apache.org/licenses/LICENSE-2.0.html
+//
+// @host      localhost:8080
+// @BasePath  /api/v1
+//
+// @securityDefinitions.apikey  BearerAuth
+// @in                          header
+// @name                        Authorization
+// @description                 Введите токен в формате: "Bearer {access_token}"
 func main() {
 	cfg := config.Load()
 	//password db DATABASE_URL='postgresql://postgres:!_!_Secret12secret_!_!@db.zxuuwzfdhjaeqlkwcjkm.supabase.co:5432/postgres'
@@ -209,6 +232,14 @@ func buildRouter(
 	r.Use(chiMiddleware.Recoverer)
 	r.Use(middleware.RequestTimeoutMiddleware(10 * time.Second))
 	r.Use(middleware.BodyLimitMiddleware(2 << 20))
+
+	r.Get("/swagger/openapi.yaml", func(w http.ResponseWriter, req *http.Request) {
+		w.Header().Set("Content-Type", "application/yaml; charset=utf-8")
+		_, _ = w.Write(docs.SwaggerYAML)
+	})
+	r.Get("/swagger/*", httpSwagger.Handler(
+		httpSwagger.URL("/swagger/openapi.yaml"),
+	))
 
 	r.Mount("/api/v1/auth", authHandler.Router())
 

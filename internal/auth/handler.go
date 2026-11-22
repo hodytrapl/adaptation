@@ -57,6 +57,18 @@ func (h *Handler) Router() http.Handler {
 	return r
 }
 
+// Login godoc
+// @Summary      Вход в систему
+// @Description  Проверяет логин и пароль, возвращает пару токенов (access + refresh).
+// @Tags         auth
+// @Accept       json
+// @Produce      json
+// @Param        request  body      auth.LoginRequest  true  "Учетные данные"
+// @Success      200      {object}  auth.TokenPair
+// @Failure      400      {object}  middleware.ErrorResponse  "Неверный JSON или ошибка валидации"
+// @Failure      401      {object}  middleware.ErrorResponse  "Неверный логин или пароль"
+// @Failure      500      {object}  middleware.ErrorResponse  "Внутренняя ошибка сервера"
+// @Router       /auth/login [post]
 func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -86,6 +98,18 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(pair)
 }
 
+// Refresh godoc
+// @Summary      Обновление пары токенов
+// @Description  Ротирует refresh-токен: старый отзывается, выдаётся новый. При повторном использовании старого токена все сессии пользователя отзываются.
+// @Tags         auth
+// @Accept       json
+// @Produce      json
+// @Param        request  body      auth.RefreshRequest  true  "Refresh-токен"
+// @Success      200      {object}  auth.TokenPair
+// @Failure      400      {object}  middleware.ErrorResponse  "Неверный JSON или ошибка валидации"
+// @Failure      401      {object}  middleware.ErrorResponse  "Недействительный, просроченный или уже использованный refresh-токен"
+// @Failure      500      {object}  middleware.ErrorResponse  "Внутренняя ошибка сервера"
+// @Router       /auth/refresh [post]
 func (h *Handler) refresh(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -117,6 +141,17 @@ func (h *Handler) refresh(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(pair)
 }
 
+// Logout godoc
+// @Summary      Выход из системы
+// @Description  Отзывает указанный refresh-токен. Идемпотентен: повторный вызов с тем же токеном также возвращает 204.
+// @Tags         auth
+// @Accept       json
+// @Produce      json
+// @Param        request  body  auth.LogoutRequest  true  "Refresh-токен для отзыва"
+// @Success      204      "Сессия успешно завершена"
+// @Failure      400      {object}  middleware.ErrorResponse  "Неверный JSON или ошибка валидации"
+// @Failure      500      {object}  middleware.ErrorResponse  "Внутренняя ошибка сервера"
+// @Router       /auth/logout [post]
 func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -141,6 +176,16 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// Me godoc
+// @Summary      Профиль текущего пользователя
+// @Description  Возвращает актуальные данные пользователя, его роль и эффективные скоупы (роль ∪ пользовательские).
+// @Tags         auth
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200  {object}  auth.MeResponse
+// @Failure      401  {object}  middleware.ErrorResponse  "Отсутствует или недействителен access-токен"
+// @Failure      500  {object}  middleware.ErrorResponse  "Внутренняя ошибка сервера"
+// @Router       /auth/me [get]
 func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 

@@ -70,6 +70,20 @@ func (h *Handler) Router() http.Handler {
 
 // ---- handlers ----
 
+// ListEvents godoc
+// @Summary      Список событий
+// @Description  Публичный список с фильтрацией по датам и пагинацией. Если передан ?upcoming=true и не задан from — подставляется текущее время.
+// @Tags         events
+// @Produce      json
+// @Param        from      query     string  false  "Начало диапазона (RFC3339 или YYYY-MM-DD)"
+// @Param        to        query     string  false  "Конец диапазона (RFC3339 или YYYY-MM-DD). Для YYYY-MM-DD включает весь день."
+// @Param        upcoming  query     bool    false  "Только будущие события (shorthand для from=now)"
+// @Param        limit     query     int     false  "Размер страницы"
+// @Param        offset    query     int     false  "Смещение"
+// @Success 200 {object} events.ListResponse
+// @Failure      400  {object}  middleware.ErrorResponse
+// @Failure      500  {object}  middleware.ErrorResponse
+// @Router       /events [get]
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := r.URL.Query()
@@ -131,6 +145,16 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(page)
 }
 
+// GetEvent godoc
+// @Summary      Карточка события
+// @Tags         events
+// @Produce      json
+// @Param        id  path      int  true  "ID события"
+// @Success      200  {object}  events.Event
+// @Failure      400  {object}  middleware.ErrorResponse
+// @Failure      404  {object}  middleware.ErrorResponse
+// @Failure      500  {object}  middleware.ErrorResponse
+// @Router       /events/{id} [get]
 func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -151,6 +175,19 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(e)
 }
 
+// CreateEvent godoc
+// @Summary      Создать событие
+// @Tags         events
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        request  body      events.CreateEventRequest  true  "Данные события"
+// @Success      201      {object}  events.Event
+// @Failure      400      {object}  middleware.ErrorResponse
+// @Failure      401      {object}  middleware.ErrorResponse
+// @Failure      403      {object}  middleware.ErrorResponse
+// @Failure      500      {object}  middleware.ErrorResponse
+// @Router       /events [post]
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -180,6 +217,21 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(created)
 }
 
+// UpdateEvent godoc
+// @Summary      Обновить событие
+// @Tags         events
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id       path      int                        true  "ID события"
+// @Param        request  body      events.UpdateEventRequest  true  "Поля для обновления"
+// @Success      200      {object}  events.Event
+// @Failure      400      {object}  middleware.ErrorResponse
+// @Failure      401      {object}  middleware.ErrorResponse
+// @Failure      403      {object}  middleware.ErrorResponse
+// @Failure      404      {object}  middleware.ErrorResponse
+// @Failure      500      {object}  middleware.ErrorResponse
+// @Router       /events/{id} [patch]
 func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -211,6 +263,18 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(updated)
 }
 
+// DeleteEvent godoc
+// @Summary      Удалить событие
+// @Tags         events
+// @Security     BearerAuth
+// @Param        id  path  int  true  "ID события"
+// @Success      204  "Удалено"
+// @Failure      400  {object}  middleware.ErrorResponse
+// @Failure      401  {object}  middleware.ErrorResponse
+// @Failure      403  {object}  middleware.ErrorResponse
+// @Failure      404  {object}  middleware.ErrorResponse
+// @Failure      500  {object}  middleware.ErrorResponse
+// @Router       /events/{id} [delete]
 func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 

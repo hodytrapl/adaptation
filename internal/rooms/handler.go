@@ -69,6 +69,17 @@ func (h *Handler) Router() http.Handler {
 
 // ---- handlers ----
 
+// ListRooms godoc
+// @Summary      Список комнат
+// @Tags         rooms
+// @Produce      json
+// @Param        building  query     string  false  "Корпус"
+// @Param        floor     query     int     false  "Этаж"
+// @Param        limit     query     int     false  "Размер страницы"
+// @Param        offset    query     int     false  "Смещение"
+// @Success 200 {object} rooms.ListResponse
+// @Failure      500  {object}  middleware.ErrorResponse
+// @Router       /rooms [get]
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := r.URL.Query()
@@ -104,6 +115,16 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(page)
 }
 
+// GetRoom godoc
+// @Summary      Комната по ID
+// @Tags         rooms
+// @Produce      json
+// @Param        id  path      int  true  "ID комнаты"
+// @Success      200  {object}  rooms.Room
+// @Failure      400  {object}  middleware.ErrorResponse
+// @Failure      404  {object}  middleware.ErrorResponse
+// @Failure      500  {object}  middleware.ErrorResponse
+// @Router       /rooms/{id} [get]
 func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id, ok := h.parseID(w, r)
@@ -122,6 +143,19 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(room)
 }
 
+// CreateRoom godoc
+// @Summary      Создать комнату
+// @Tags         rooms
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        request  body      rooms.CreateRoomRequest  true  "Данные комнаты"
+// @Success      201      {object}  rooms.Room
+// @Failure      400      {object}  middleware.ErrorResponse
+// @Failure      401      {object}  middleware.ErrorResponse
+// @Failure      403      {object}  middleware.ErrorResponse
+// @Failure      500      {object}  middleware.ErrorResponse
+// @Router       /rooms [post]
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -150,6 +184,21 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(created)
 }
 
+// UpdateRoom godoc
+// @Summary      Обновить комнату
+// @Tags         rooms
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id       path      int                       true  "ID комнаты"
+// @Param        request  body      rooms.UpdateRoomRequest  true  "Поля для обновления"
+// @Success      200      {object}  rooms.Room
+// @Failure      400      {object}  middleware.ErrorResponse
+// @Failure      401      {object}  middleware.ErrorResponse
+// @Failure      403      {object}  middleware.ErrorResponse
+// @Failure      404      {object}  middleware.ErrorResponse
+// @Failure      500      {object}  middleware.ErrorResponse
+// @Router       /rooms/{id} [patch]
 func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id, ok := h.parseID(w, r)
@@ -180,6 +229,18 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(updated)
 }
 
+// DeleteRoom godoc
+// @Summary      Удалить комнату
+// @Tags         rooms
+// @Security     BearerAuth
+// @Param        id  path  int  true  "ID комнаты"
+// @Success      204  "Удалено"
+// @Failure      400  {object}  middleware.ErrorResponse
+// @Failure      401  {object}  middleware.ErrorResponse
+// @Failure      403  {object}  middleware.ErrorResponse
+// @Failure      404  {object}  middleware.ErrorResponse
+// @Failure      500  {object}  middleware.ErrorResponse
+// @Router       /rooms/{id} [delete]
 func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id, ok := h.parseID(w, r)
@@ -198,6 +259,17 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// GetRoomAvailability godoc
+// @Summary      Доступность комнаты на дату
+// @Tags         rooms
+// @Produce      json
+// @Param        id    path      int     true   "ID комнаты"
+// @Param        date  query     string  false  "Дата YYYY-MM-DD (по умолчанию — сегодня UTC)"
+// @Success      200   {object}  rooms.Availability
+// @Failure      400   {object}  middleware.ErrorResponse
+// @Failure      404   {object}  middleware.ErrorResponse
+// @Failure      500   {object}  middleware.ErrorResponse
+// @Router       /rooms/{id}/availability [get]
 func (h *Handler) getAvailability(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id, ok := h.parseID(w, r)
@@ -233,6 +305,21 @@ func (h *Handler) getAvailability(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(a)
 }
 
+// SetRoomAvailability godoc
+// @Summary      Изменить доступность комнаты
+// @Tags         rooms
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id       path      int                             true  "ID комнаты"
+// @Param        request  body      rooms.UpdateAvailabilityRequest  true  "Дата и новый статус"
+// @Success 200 {object} rooms.Availability
+// @Failure      400      {object}  middleware.ErrorResponse
+// @Failure      401      {object}  middleware.ErrorResponse
+// @Failure      403      {object}  middleware.ErrorResponse
+// @Failure      404      {object}  middleware.ErrorResponse
+// @Failure      500      {object}  middleware.ErrorResponse
+// @Router       /rooms/{id}/availability [patch]
 func (h *Handler) setAvailability(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id, ok := h.parseID(w, r)

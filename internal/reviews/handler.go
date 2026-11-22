@@ -18,13 +18,13 @@ import (
 )
 
 type Handler struct {
-	svc      *Service
-	validate *validator.Validate
+	svc          *Service
+	validate     *validator.Validate
 	authVerifier appMiddleware.Verifier
 }
 
 func NewHandler(svc *Service, verifier appMiddleware.Verifier) *Handler {
-	return &Handler{svc: svc, validate: validator.New(),authVerifier: verifier,}
+	return &Handler{svc: svc, validate: validator.New(), authVerifier: verifier}
 }
 
 func (h *Handler) Router() http.Handler {
@@ -59,6 +59,17 @@ func (h *Handler) Router() http.Handler {
 	return r
 }
 
+// CreateReview godoc
+// @Summary      Создать отзыв
+// @Description  Публичный роут (создание отзыва доступно без авторизации).
+// @Tags         reviews
+// @Accept       json
+// @Produce      json
+// @Param        request  body      reviews.CreateReviewRequest  true  "Данные отзыва"
+// @Success      201      {object}  reviews.Review
+// @Failure      400      {object}  middleware.ErrorResponse
+// @Failure      500      {object}  middleware.ErrorResponse
+// @Router       /reviews [post]
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -88,6 +99,19 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(created)
 }
 
+// GetReview godoc
+// @Summary      Отзыв по ID
+// @Tags         reviews
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id  path      int  true  "ID отзыва"
+// @Success      200  {object}  reviews.Review       // ← было reviews.ListResponse
+// @Failure      400  {object}  middleware.ErrorResponse
+// @Failure      401  {object}  middleware.ErrorResponse
+// @Failure      403  {object}  middleware.ErrorResponse
+// @Failure      404  {object}  middleware.ErrorResponse
+// @Failure      500  {object}  middleware.ErrorResponse
+// @Router       /reviews/{id} [get]
 func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -108,6 +132,19 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(rv)
 }
 
+// ListReviews godoc
+// @Summary      Список отзывов
+// @Tags         reviews
+// @Produce      json
+// @Param        tag             query     string  false  "Тег"
+// @Param        status_id       query     int     false  "ID статуса"
+// @Param        sender_id       query     int     false  "ID отправителя"
+// @Param        type_forum_id   query     int     false  "ID типа форума"
+// @Param        limit           query     int     false  "Размер страницы"
+// @Param        offset          query     int     false  "Смещение"
+// @Success      200  {object}  reviews.ListResponse
+// @Failure      500  {object}  middleware.ErrorResponse
+// @Router       /reviews [get]
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -152,6 +189,21 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(page)
 }
 
+// UpdateReview godoc
+// @Summary      Обновить отзыв
+// @Tags         reviews
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id       path      int                          true  "ID отзыва"
+// @Param        request  body      reviews.UpdateReviewRequest  true  "Поля для обновления"
+// @Success      200      {object}  reviews.Review
+// @Failure      400      {object}  middleware.ErrorResponse
+// @Failure      401      {object}  middleware.ErrorResponse
+// @Failure      403      {object}  middleware.ErrorResponse
+// @Failure      404      {object}  middleware.ErrorResponse
+// @Failure      500      {object}  middleware.ErrorResponse
+// @Router       /reviews/{id} [patch]
 func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -183,6 +235,18 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(updated)
 }
 
+// DeleteReview godoc
+// @Summary      Удалить отзыв
+// @Tags         reviews
+// @Security     BearerAuth
+// @Param        id  path  int  true  "ID отзыва"
+// @Success      204  "Удалено"
+// @Failure      400  {object}  middleware.ErrorResponse
+// @Failure      401  {object}  middleware.ErrorResponse
+// @Failure      403  {object}  middleware.ErrorResponse
+// @Failure      404  {object}  middleware.ErrorResponse
+// @Failure      500  {object}  middleware.ErrorResponse
+// @Router       /reviews/{id} [delete]
 func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -203,6 +267,22 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// ChangeReviewStatus godoc
+// @Summary      Сменить статус отзыва
+// @Tags         reviews
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id       path      int                        true  "ID отзыва"
+// @Param        request  body      reviews.ChangeStatusRequest  true  "Новый status_id"
+// @Success      200      {object}  reviews.Review
+// @Failure      400      {object}  middleware.ErrorResponse
+// @Failure      401      {object}  middleware.ErrorResponse
+// @Failure      403      {object}  middleware.ErrorResponse
+// @Failure      404      {object}  middleware.ErrorResponse
+// @Failure      409      {object}  middleware.ErrorResponse  "Недопустимый переход статуса"
+// @Failure      500      {object}  middleware.ErrorResponse
+// @Router       /reviews/{id}/status [post]
 func (h *Handler) changeStatus(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 

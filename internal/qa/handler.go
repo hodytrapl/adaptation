@@ -78,6 +78,17 @@ func (h *Handler) Router() http.Handler {
 
 // ---- public ----
 
+// CreateQuestion godoc
+// @Summary      Задать вопрос
+// @Description  Публичный роут. Если клиент прислал Bearer — sender_id берётся из токена, иначе из тела.
+// @Tags         qa
+// @Accept       json
+// @Produce      json
+// @Param        request  body      qa.CreateQARequest  true  "Текст вопроса и метаданные"
+// @Success      201      {object}  qa.QA
+// @Failure      400      {object}  middleware.ErrorResponse
+// @Failure      500      {object}  middleware.ErrorResponse
+// @Router       /qa [post]
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -112,6 +123,17 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(created)
 }
 
+// ListQuestions godoc
+// @Summary      Список опубликованных вопросов
+// @Tags         qa
+// @Produce      json
+// @Param        tag             query     string  false  "Тег"
+// @Param        type_forum_id  query     int     false  "ID типа форума"
+// @Param        limit           query     int     false  "Размер страницы"
+// @Param        offset          query     int     false  "Смещение"
+// @Success 200 {object} qa.ListResponse
+// @Failure      500  {object}  middleware.ErrorResponse
+// @Router       /qa [get]
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := r.URL.Query()
@@ -145,6 +167,16 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(page)
 }
 
+// GetQuestion godoc
+// @Summary      Опубликованный вопрос
+// @Tags         qa
+// @Produce      json
+// @Param        id  path      int  true  "ID вопроса"
+// @Success      200  {object}  qa.QA
+// @Failure      400  {object}  middleware.ErrorResponse
+// @Failure      404  {object}  middleware.ErrorResponse
+// @Failure      500  {object}  middleware.ErrorResponse
+// @Router       /qa/{id} [get]
 func (h *Handler) getPublic(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id, ok := h.parseID(w, r)
@@ -165,6 +197,17 @@ func (h *Handler) getPublic(w http.ResponseWriter, r *http.Request) {
 
 // ---- moderator ----
 
+// ListModerationMine godoc
+// @Summary      Очередь модератора
+// @Description  Возвращает две корзины: новые вопросы (status=new) и свои вопросы на доработке (status=needs_revision).
+// @Tags         qa
+// @Produce      json
+// @Security     BearerAuth
+// @Success 200 {object} map[string]any
+// @Failure      401  {object}  middleware.ErrorResponse
+// @Failure      403  {object}  middleware.ErrorResponse
+// @Failure      500  {object}  middleware.ErrorResponse
+// @Router       /qa/moderation/mine [get]
 func (h *Handler) listMine(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	claims, _ := appMiddleware.ClaimsFrom(ctx)
@@ -198,6 +241,23 @@ func (h *Handler) listMine(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// AnswerQuestion godoc
+// @Summary      Ответить на вопрос
+// @Description  Ответ переводит вопрос в статус pending_review.
+// @Tags         qa
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id       path      int                  true  "ID вопроса"
+// @Param        request  body      qa.AnswerQARequest  true  "Текст ответа"
+// @Success      200      {object}  qa.QA
+// @Failure      400      {object}  middleware.ErrorResponse
+// @Failure      401      {object}  middleware.ErrorResponse
+// @Failure      403      {object}  middleware.ErrorResponse
+// @Failure      404      {object}  middleware.ErrorResponse
+// @Failure      409      {object}  middleware.ErrorResponse  "Неверный статус вопроса"
+// @Failure      500      {object}  middleware.ErrorResponse
+// @Router       /qa/{id}/answer [post]
 func (h *Handler) answer(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id, ok := h.parseID(w, r)
@@ -235,6 +295,18 @@ func (h *Handler) answer(w http.ResponseWriter, r *http.Request) {
 
 // ---- admin ----
 
+// ListPending godoc
+// @Summary      Очередь pending_review (админ)
+// @Tags         qa
+// @Produce      json
+// @Security     BearerAuth
+// @Param        limit   query     int  false  "Размер страницы"
+// @Param        offset  query     int  false  "Смещение"
+// @Success      200  {object}  qa.ListResponse
+// @Failure      401  {object}  middleware.ErrorResponse
+// @Failure      403  {object}  middleware.ErrorResponse
+// @Failure      500  {object}  middleware.ErrorResponse
+// @Router       /qa/moderation/pending [get]
 func (h *Handler) listPending(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -251,6 +323,20 @@ func (h *Handler) listPending(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(page)
 }
 
+// ApproveQuestion godoc
+// @Summary      Опубликовать вопрос (админ)
+// @Description  Только для вопросов в статусе pending_review.
+// @Tags         qa
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id  path      int  true  "ID вопроса"
+// @Success      200  {object}  qa.QA
+// @Failure      401  {object}  middleware.ErrorResponse
+// @Failure      403  {object}  middleware.ErrorResponse
+// @Failure      404  {object}  middleware.ErrorResponse
+// @Failure      409  {object}  middleware.ErrorResponse  "Неверный статус"
+// @Failure      500  {object}  middleware.ErrorResponse
+// @Router       /qa/{id}/approve [post]
 func (h *Handler) approve(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id, ok := h.parseID(w, r)
@@ -275,6 +361,23 @@ func (h *Handler) approve(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(updated)
 }
 
+// RejectQuestion godoc
+// @Summary      Отклонить вопрос (админ)
+// @Description  Только для вопросов в статусе pending_review. Переводит вопрос в needs_revision.
+// @Tags         qa
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id       path      int                  true  "ID вопроса"
+// @Param        request  body      qa.RejectQARequest  true  "Комментарий с причиной"
+// @Success      200      {object}  qa.QA
+// @Failure      400      {object}  middleware.ErrorResponse
+// @Failure      401      {object}  middleware.ErrorResponse
+// @Failure      403      {object}  middleware.ErrorResponse
+// @Failure      404      {object}  middleware.ErrorResponse
+// @Failure      409      {object}  middleware.ErrorResponse  "Неверный статус"
+// @Failure      500      {object}  middleware.ErrorResponse
+// @Router       /qa/{id}/reject [post]
 func (h *Handler) reject(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id, ok := h.parseID(w, r)

@@ -4,6 +4,7 @@ import (
 	"os"
 	"strconv"
 	"time"
+	"log"
 
 	"github.com/joho/godotenv"
 )

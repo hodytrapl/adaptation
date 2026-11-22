@@ -1,0 +1,2308 @@
+basePath: /api/v1
+definitions:
+  auth.LoginRequest:
+    properties:
+      login:
+        maxLength: 100
+        minLength: 3
+        type: string
+      password:
+        maxLength: 200
+        minLength: 1
+        type: string
+    required:
+    - login
+    - password
+    type: object
+  auth.LogoutRequest:
+    properties:
+      refresh_token:
+        type: string
+    required:
+    - refresh_token
+    type: object
+  auth.MeResponse:
+    properties:
+      id:
+        type: integer
+      login:
+        type: string
+      name:
+        type: string
+      role:
+        type: string
+      scopes:
+        items:
+          type: string
+        type: array
+      teacher_id:
+        type: integer
+    type: object
+  auth.RefreshRequest:
+    properties:
+      refresh_token:
+        type: string
+    required:
+    - refresh_token
+    type: object
+  auth.TokenPair:
+    properties:
+      access_token:
+        type: string
+      expires_in:
+        description: секунды до истечения access
+        type: integer
+      refresh_token:
+        type: string
+      token_type:
+        description: '"Bearer"'
+        type: string
+    type: object
+  events.CreateEventRequest:
+    properties:
+      date_started:
+        type: string
+      description:
+        maxLength: 5000
+        type: string
+      duration_seconds:
+        description: до 1 года
+        maximum: 31536000
+        minimum: 0
+        type: integer
+      place:
+        maxLength: 500
+        type: string
+      title:
+        maxLength: 500
+        type: string
+    required:
+    - date_started
+    - title
+    type: object
+  events.Event:
+    properties:
+      created_at:
+        type: string
+      date_started:
+        type: string
+      description:
+        type: string
+      duration_seconds:
+        type: integer
+      id:
+        type: integer
+      place:
+        type: string
+      title:
+        type: string
+    type: object
+  events.ListResponse:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/events.Event'
+        type: array
+      limit:
+        type: integer
+      offset:
+        type: integer
+      total:
+        type: integer
+    type: object
+  events.UpdateEventRequest:
+    properties:
+      date_started:
+        type: string
+      description:
+        maxLength: 5000
+        type: string
+      duration_seconds:
+        maximum: 31536000
+        minimum: 0
+        type: integer
+      place:
+        maxLength: 500
+        type: string
+      title:
+        maxLength: 500
+        type: string
+    type: object
+  middleware.APIError:
+    properties:
+      code:
+        type: string
+      details: {}
+      message:
+        type: string
+      request_id:
+        type: string
+    type: object
+  middleware.ErrorResponse:
+    properties:
+      api_error:
+        $ref: '#/definitions/middleware.APIError'
+    type: object
+  notify.ListResponse:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/notify.Notification'
+        type: array
+      limit:
+        type: integer
+      offset:
+        type: integer
+      total:
+        type: integer
+    type: object
+  notify.Notification:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: integer
+      kind:
+        type: string
+      payload:
+        additionalProperties: {}
+        type: object
+      read_at:
+        type: string
+      user_id:
+        type: integer
+    type: object
+  qa.AnswerQARequest:
+    properties:
+      answer:
+        maxLength: 10000
+        minLength: 1
+        type: string
+    required:
+    - answer
+    type: object
+  qa.CreateQARequest:
+    properties:
+      description:
+        maxLength: 10000
+        type: string
+      key_id:
+        minimum: 1
+        type: integer
+      sender_id:
+        minimum: 1
+        type: integer
+      tags:
+        items:
+          type: string
+        maxItems: 20
+        type: array
+      title:
+        maxLength: 500
+        type: string
+      type_forum_id:
+        minimum: 1
+        type: integer
+    required:
+    - key_id
+    - title
+    type: object
+  qa.ListResponse:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/qa.QA'
+        type: array
+      limit:
+        type: integer
+      offset:
+        type: integer
+      total:
+        type: integer
+    type: object
+  qa.QA:
+    properties:
+      answer:
+        type: string
+      answered_at:
+        type: string
+      created_at:
+        type: string
+      description:
+        type: string
+      id:
+        type: integer
+      key_id:
+        type: integer
+      moderator_id:
+        description: Ответ модератора
+        type: integer
+      review_comment:
+        type: string
+      reviewed_at:
+        type: string
+      reviewer_id:
+        description: Ревью админа
+        type: integer
+      sender_id:
+        type: integer
+      status_id:
+        type: integer
+      tags:
+        items:
+          type: string
+        type: array
+      title:
+        type: string
+      type_forum_id:
+        type: integer
+    type: object
+  qa.RejectQARequest:
+    properties:
+      comment:
+        maxLength: 2000
+        minLength: 1
+        type: string
+    required:
+    - comment
+    type: object
+  reviews.ChangeStatusRequest:
+    properties:
+      status_id:
+        minimum: 1
+        type: integer
+    required:
+    - status_id
+    type: object
+  reviews.CreateReviewRequest:
+    properties:
+      description:
+        maxLength: 5000
+        type: string
+      key_id:
+        minimum: 1
+        type: integer
+      sender_id:
+        minimum: 1
+        type: integer
+      tags:
+        items:
+          type: string
+        maxItems: 20
+        type: array
+      title:
+        maxLength: 500
+        type: string
+      type_forum_id:
+        minimum: 1
+        type: integer
+    required:
+    - key_id
+    - sender_id
+    - title
+    - type_forum_id
+    type: object
+  reviews.ListResponse:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/reviews.Review'
+        type: array
+      limit:
+        type: integer
+      offset:
+        type: integer
+      total:
+        type: integer
+    type: object
+  reviews.Review:
+    properties:
+      created_at:
+        type: string
+      description:
+        type: string
+      id:
+        type: integer
+      key_id:
+        type: integer
+      sender_id:
+        type: integer
+      status_id:
+        type: integer
+      tags:
+        items:
+          type: string
+        type: array
+      title:
+        type: string
+      type_forum_id:
+        type: integer
+    type: object
+  reviews.UpdateReviewRequest:
+    properties:
+      description:
+        maxLength: 5000
+        type: string
+      tags:
+        items:
+          type: string
+        maxItems: 20
+        type: array
+      title:
+        maxLength: 500
+        type: string
+    type: object
+  rooms.Availability:
+    properties:
+      date:
+        description: YYYY-MM-DD
+        type: string
+      room_id:
+        type: integer
+      status:
+        allOf:
+        - $ref: '#/definitions/rooms.AvailabilityStatus'
+        description: free | busy
+      updated_at:
+        type: string
+    type: object
+  rooms.AvailabilityStatus:
+    enum:
+    - free
+    - busy
+    type: string
+    x-enum-varnames:
+    - StatusFree
+    - StatusBusy
+  rooms.CreateRoomRequest:
+    properties:
+      building:
+        maxLength: 100
+        type: string
+      description:
+        maxLength: 5000
+        type: string
+      floor:
+        maximum: 200
+        minimum: 0
+        type: integer
+      latitude:
+        maximum: 90
+        minimum: -90
+        type: number
+      longitude:
+        maximum: 180
+        minimum: -180
+        type: number
+      number:
+        maxLength: 50
+        type: string
+    required:
+    - building
+    - number
+    type: object
+  rooms.ListResponse:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/rooms.Room'
+        type: array
+      limit:
+        type: integer
+      offset:
+        type: integer
+      total:
+        type: integer
+    type: object
+  rooms.Room:
+    properties:
+      building:
+        type: string
+      created_at:
+        type: string
+      description:
+        type: string
+      floor:
+        type: integer
+      id:
+        type: integer
+      latitude:
+        type: number
+      longitude:
+        type: number
+      number:
+        type: string
+    type: object
+  rooms.UpdateAvailabilityRequest:
+    properties:
+      date:
+        type: string
+      status:
+        allOf:
+        - $ref: '#/definitions/rooms.AvailabilityStatus'
+        enum:
+        - free
+        - busy
+    required:
+    - date
+    - status
+    type: object
+  rooms.UpdateRoomRequest:
+    properties:
+      building:
+        maxLength: 100
+        type: string
+      description:
+        maxLength: 5000
+        type: string
+      floor:
+        maximum: 200
+        minimum: 0
+        type: integer
+      latitude:
+        maximum: 90
+        minimum: -90
+        type: number
+      longitude:
+        maximum: 180
+        minimum: -180
+        type: number
+      number:
+        maxLength: 50
+        type: string
+    type: object
+  teachers.Contacts:
+    properties:
+      email:
+        maxLength: 200
+        type: string
+      office_hours:
+        maxLength: 500
+        type: string
+      phone:
+        maxLength: 50
+        type: string
+      telegram:
+        maxLength: 100
+        type: string
+    type: object
+  teachers.CreateTeacherRequest:
+    properties:
+      contacts:
+        $ref: '#/definitions/teachers.Contacts'
+      department:
+        maxLength: 255
+        type: string
+      full_name:
+        maxLength: 255
+        type: string
+      photo_url:
+        maxLength: 1000
+        type: string
+      position:
+        maxLength: 255
+        type: string
+      room_id:
+        minimum: 1
+        type: integer
+      user_id:
+        minimum: 1
+        type: integer
+    required:
+    - department
+    - full_name
+    - position
+    type: object
+  teachers.ListResponse:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/teachers.Teacher'
+        type: array
+      limit:
+        type: integer
+      offset:
+        type: integer
+      total:
+        type: integer
+    type: object
+  teachers.RoomRef:
+    properties:
+      building:
+        type: string
+      id:
+        type: integer
+      number:
+        type: string
+    type: object
+  teachers.Teacher:
+    properties:
+      contacts:
+        $ref: '#/definitions/teachers.Contacts'
+      created_at:
+        type: string
+      department:
+        type: string
+      full_name:
+        type: string
+      id:
+        type: integer
+      photo_url:
+        type: string
+      position:
+        type: string
+      room:
+        $ref: '#/definitions/teachers.RoomRef'
+      user_id:
+        type: integer
+    type: object
+  teachers.UpdateTeacherRequest:
+    properties:
+      contacts:
+        $ref: '#/definitions/teachers.Contacts'
+      department:
+        maxLength: 255
+        type: string
+      full_name:
+        maxLength: 255
+        type: string
+      photo_url:
+        maxLength: 1000
+        type: string
+      position:
+        maxLength: 255
+        type: string
+      room_id:
+        description: 0 → отвязать
+        type: integer
+    type: object
+  users.CreateUserRequest:
+    properties:
+      login:
+        maxLength: 100
+        minLength: 3
+        type: string
+      name:
+        maxLength: 255
+        type: string
+      password:
+        maxLength: 200
+        minLength: 8
+        type: string
+      role_id:
+        minimum: 1
+        type: integer
+      scopes:
+        items:
+          type: string
+        maxItems: 50
+        type: array
+    required:
+    - login
+    - name
+    - password
+    - role_id
+    type: object
+  users.ListResponse:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/users.User'
+        type: array
+      limit:
+        type: integer
+      offset:
+        type: integer
+      total:
+        type: integer
+    type: object
+  users.UpdateUserRequest:
+    properties:
+      name:
+        maxLength: 255
+        type: string
+      password:
+        maxLength: 200
+        minLength: 8
+        type: string
+      role_id:
+        minimum: 1
+        type: integer
+      scopes:
+        items:
+          type: string
+        maxItems: 50
+        type: array
+    type: object
+  users.User:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: integer
+      login:
+        type: string
+      name:
+        type: string
+      role:
+        type: string
+      role_id:
+        type: integer
+      scopes:
+        description: users.scopes — поверх role.scopes
+        items:
+          type: string
+        type: array
+    type: object
+host: localhost:8080
+info:
+  contact:
+    email: support@task-manager.local
+    name: API Support
+  description: API для управления задачами, отзывами, событиями и пользователями.
+  license:
+    name: Apache 2.0
+    url: http://www.apache.org/licenses/LICENSE-2.0.html
+  termsOfService: http://swagger.io/terms/
+  title: Task Manager API
+  version: "1.0"
+paths:
+  /auth/login:
+    post:
+      consumes:
+      - application/json
+      description: Проверяет логин и пароль, возвращает пару токенов (access + refresh).
+      parameters:
+      - description: Учетные данные
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/auth.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/auth.TokenPair'
+        "400":
+          description: Неверный JSON или ошибка валидации
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Неверный логин или пароль
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Внутренняя ошибка сервера
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      summary: Вход в систему
+      tags:
+      - auth
+  /auth/logout:
+    post:
+      consumes:
+      - application/json
+      description: 'Отзывает указанный refresh-токен. Идемпотентен: повторный вызов
+        с тем же токеном также возвращает 204.'
+      parameters:
+      - description: Refresh-токен для отзыва
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/auth.LogoutRequest'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: Сессия успешно завершена
+        "400":
+          description: Неверный JSON или ошибка валидации
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Внутренняя ошибка сервера
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      summary: Выход из системы
+      tags:
+      - auth
+  /auth/me:
+    get:
+      description: Возвращает актуальные данные пользователя, его роль и эффективные
+        скоупы (роль ∪ пользовательские).
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/auth.MeResponse'
+        "401":
+          description: Отсутствует или недействителен access-токен
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Внутренняя ошибка сервера
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Профиль текущего пользователя
+      tags:
+      - auth
+  /auth/refresh:
+    post:
+      consumes:
+      - application/json
+      description: 'Ротирует refresh-токен: старый отзывается, выдаётся новый. При
+        повторном использовании старого токена все сессии пользователя отзываются.'
+      parameters:
+      - description: Refresh-токен
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/auth.RefreshRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/auth.TokenPair'
+        "400":
+          description: Неверный JSON или ошибка валидации
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Недействительный, просроченный или уже использованный refresh-токен
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Внутренняя ошибка сервера
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      summary: Обновление пары токенов
+      tags:
+      - auth
+  /events:
+    get:
+      description: Публичный список с фильтрацией по датам и пагинацией. Если передан
+        ?upcoming=true и не задан from — подставляется текущее время.
+      parameters:
+      - description: Начало диапазона (RFC3339 или YYYY-MM-DD)
+        in: query
+        name: from
+        type: string
+      - description: Конец диапазона (RFC3339 или YYYY-MM-DD). Для YYYY-MM-DD включает
+          весь день.
+        in: query
+        name: to
+        type: string
+      - description: Только будущие события (shorthand для from=now)
+        in: query
+        name: upcoming
+        type: boolean
+      - description: Размер страницы
+        in: query
+        name: limit
+        type: integer
+      - description: Смещение
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/events.ListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      summary: Список событий
+      tags:
+      - events
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Данные события
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/events.CreateEventRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/events.Event'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Создать событие
+      tags:
+      - events
+  /events/{id}:
+    delete:
+      parameters:
+      - description: ID события
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: Удалено
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Удалить событие
+      tags:
+      - events
+    get:
+      parameters:
+      - description: ID события
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/events.Event'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      summary: Карточка события
+      tags:
+      - events
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID события
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Поля для обновления
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/events.UpdateEventRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/events.Event'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Обновить событие
+      tags:
+      - events
+  /notifications:
+    get:
+      parameters:
+      - description: Только непрочитанные
+        in: query
+        name: unread
+        type: boolean
+      - description: Размер страницы
+        in: query
+        name: limit
+        type: integer
+      - description: Смещение
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/notify.ListResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Список уведомлений текущего пользователя
+      tags:
+      - notifications
+  /notifications/{id}/read:
+    patch:
+      description: Чужое и несуществующее уведомление не различаются (404 в обоих
+        случаях).
+      parameters:
+      - description: ID уведомления
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/notify.Notification'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Пометить уведомление прочитанным
+      tags:
+      - notifications
+  /qa:
+    get:
+      parameters:
+      - description: Тег
+        in: query
+        name: tag
+        type: string
+      - description: ID типа форума
+        in: query
+        name: type_forum_id
+        type: integer
+      - description: Размер страницы
+        in: query
+        name: limit
+        type: integer
+      - description: Смещение
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/qa.ListResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      summary: Список опубликованных вопросов
+      tags:
+      - qa
+    post:
+      consumes:
+      - application/json
+      description: Публичный роут. Если клиент прислал Bearer — sender_id берётся
+        из токена, иначе из тела.
+      parameters:
+      - description: Текст вопроса и метаданные
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/qa.CreateQARequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/qa.QA'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      summary: Задать вопрос
+      tags:
+      - qa
+  /qa/{id}:
+    get:
+      parameters:
+      - description: ID вопроса
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/qa.QA'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      summary: Опубликованный вопрос
+      tags:
+      - qa
+  /qa/{id}/answer:
+    post:
+      consumes:
+      - application/json
+      description: Ответ переводит вопрос в статус pending_review.
+      parameters:
+      - description: ID вопроса
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Текст ответа
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/qa.AnswerQARequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/qa.QA'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "409":
+          description: Неверный статус вопроса
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Ответить на вопрос
+      tags:
+      - qa
+  /qa/{id}/approve:
+    post:
+      description: Только для вопросов в статусе pending_review.
+      parameters:
+      - description: ID вопроса
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/qa.QA'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "409":
+          description: Неверный статус
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Опубликовать вопрос (админ)
+      tags:
+      - qa
+  /qa/{id}/reject:
+    post:
+      consumes:
+      - application/json
+      description: Только для вопросов в статусе pending_review. Переводит вопрос
+        в needs_revision.
+      parameters:
+      - description: ID вопроса
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Комментарий с причиной
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/qa.RejectQARequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/qa.QA'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "409":
+          description: Неверный статус
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Отклонить вопрос (админ)
+      tags:
+      - qa
+  /qa/moderation/mine:
+    get:
+      description: 'Возвращает две корзины: новые вопросы (status=new) и свои вопросы
+        на доработке (status=needs_revision).'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Очередь модератора
+      tags:
+      - qa
+  /qa/moderation/pending:
+    get:
+      parameters:
+      - description: Размер страницы
+        in: query
+        name: limit
+        type: integer
+      - description: Смещение
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/qa.ListResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Очередь pending_review (админ)
+      tags:
+      - qa
+  /reviews:
+    get:
+      parameters:
+      - description: Тег
+        in: query
+        name: tag
+        type: string
+      - description: ID статуса
+        in: query
+        name: status_id
+        type: integer
+      - description: ID отправителя
+        in: query
+        name: sender_id
+        type: integer
+      - description: ID типа форума
+        in: query
+        name: type_forum_id
+        type: integer
+      - description: Размер страницы
+        in: query
+        name: limit
+        type: integer
+      - description: Смещение
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/reviews.ListResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      summary: Список отзывов
+      tags:
+      - reviews
+    post:
+      consumes:
+      - application/json
+      description: Публичный роут (создание отзыва доступно без авторизации).
+      parameters:
+      - description: Данные отзыва
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/reviews.CreateReviewRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/reviews.Review'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      summary: Создать отзыв
+      tags:
+      - reviews
+  /reviews/{id}:
+    delete:
+      parameters:
+      - description: ID отзыва
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: Удалено
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Удалить отзыв
+      tags:
+      - reviews
+    get:
+      parameters:
+      - description: ID отзыва
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/reviews.Review'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Отзыв по ID
+      tags:
+      - reviews
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID отзыва
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Поля для обновления
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/reviews.UpdateReviewRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/reviews.Review'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Обновить отзыв
+      tags:
+      - reviews
+  /reviews/{id}/status:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID отзыва
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Новый status_id
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/reviews.ChangeStatusRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/reviews.Review'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "409":
+          description: Недопустимый переход статуса
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Сменить статус отзыва
+      tags:
+      - reviews
+  /rooms:
+    get:
+      parameters:
+      - description: Корпус
+        in: query
+        name: building
+        type: string
+      - description: Этаж
+        in: query
+        name: floor
+        type: integer
+      - description: Размер страницы
+        in: query
+        name: limit
+        type: integer
+      - description: Смещение
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/rooms.ListResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      summary: Список комнат
+      tags:
+      - rooms
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Данные комнаты
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/rooms.CreateRoomRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/rooms.Room'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Создать комнату
+      tags:
+      - rooms
+  /rooms/{id}:
+    delete:
+      parameters:
+      - description: ID комнаты
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: Удалено
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Удалить комнату
+      tags:
+      - rooms
+    get:
+      parameters:
+      - description: ID комнаты
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/rooms.Room'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      summary: Комната по ID
+      tags:
+      - rooms
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID комнаты
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Поля для обновления
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/rooms.UpdateRoomRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/rooms.Room'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Обновить комнату
+      tags:
+      - rooms
+  /rooms/{id}/availability:
+    get:
+      parameters:
+      - description: ID комнаты
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Дата YYYY-MM-DD (по умолчанию — сегодня UTC)
+        in: query
+        name: date
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/rooms.Availability'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      summary: Доступность комнаты на дату
+      tags:
+      - rooms
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID комнаты
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Дата и новый статус
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/rooms.UpdateAvailabilityRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/rooms.Availability'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Изменить доступность комнаты
+      tags:
+      - rooms
+  /teachers:
+    get:
+      parameters:
+      - description: Кафедра
+        in: query
+        name: department
+        type: string
+      - description: Поиск по ФИО
+        in: query
+        name: q
+        type: string
+      - description: ID комнаты
+        in: query
+        name: room_id
+        type: integer
+      - description: Размер страницы
+        in: query
+        name: limit
+        type: integer
+      - description: Смещение
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/teachers.ListResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      summary: Список преподавателей
+      tags:
+      - teachers
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Данные преподавателя
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/teachers.CreateTeacherRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/teachers.Teacher'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Создать преподавателя
+      tags:
+      - teachers
+  /teachers/{id}:
+    delete:
+      parameters:
+      - description: ID преподавателя
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: Удалено
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Удалить преподавателя
+      tags:
+      - teachers
+    get:
+      parameters:
+      - description: ID преподавателя
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/teachers.Teacher'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      summary: Преподаватель по ID
+      tags:
+      - teachers
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID преподавателя
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Поля для обновления
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/teachers.UpdateTeacherRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/teachers.Teacher'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Обновить преподавателя
+      tags:
+      - teachers
+  /users:
+    get:
+      parameters:
+      - description: Поиск по логину/имени
+        in: query
+        name: q
+        type: string
+      - description: ID роли
+        in: query
+        name: role_id
+        type: integer
+      - description: Размер страницы
+        in: query
+        name: limit
+        type: integer
+      - description: Смещение
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/users.ListResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Список пользователей (super_admin)
+      tags:
+      - users
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Логин, пароль, роль
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/users.CreateUserRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/users.User'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "409":
+          description: Логин уже существует
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Создать пользователя (super_admin)
+      tags:
+      - users
+  /users/{id}:
+    delete:
+      description: Нельзя удалить себя и пользователя с зависимыми данными.
+      parameters:
+      - description: ID пользователя
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: Удалено
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "409":
+          description: Пользователь используется
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Удалить пользователя (super_admin)
+      tags:
+      - users
+    get:
+      parameters:
+      - description: ID пользователя
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/users.User'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Пользователь по ID (super_admin)
+      tags:
+      - users
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID пользователя
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Поля для обновления
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/users.UpdateUserRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/users.User'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Обновить пользователя (super_admin)
+      tags:
+      - users
+  /users/roles:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Справочник ролей (super_admin)
+      tags:
+      - users
+securityDefinitions:
+  BearerAuth:
+    description: 'Введите токен в формате: "Bearer {access_token}"'
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

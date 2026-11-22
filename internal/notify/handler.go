@@ -48,6 +48,18 @@ func (h *Handler) Router() http.Handler {
 	return r
 }
 
+// ListNotifications godoc
+// @Summary      Список уведомлений текущего пользователя
+// @Tags         notifications
+// @Produce      json
+// @Security     BearerAuth
+// @Param        unread  query     bool  false  "Только непрочитанные"
+// @Param        limit   query     int   false  "Размер страницы"
+// @Param        offset  query     int   false  "Смещение"
+// @Success 200 {object} notify.ListResponse
+// @Failure      401  {object}  middleware.ErrorResponse
+// @Failure      500  {object}  middleware.ErrorResponse
+// @Router       /notifications [get]
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	claims, ok := appMiddleware.ClaimsFrom(ctx)
@@ -80,6 +92,19 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(page)
 }
 
+// MarkNotificationRead godoc
+// @Summary      Пометить уведомление прочитанным
+// @Description  Чужое и несуществующее уведомление не различаются (404 в обоих случаях).
+// @Tags         notifications
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id  path      int  true  "ID уведомления"
+// @Success      200  {object}  notify.Notification
+// @Failure      400  {object}  middleware.ErrorResponse
+// @Failure      401  {object}  middleware.ErrorResponse
+// @Failure      404  {object}  middleware.ErrorResponse
+// @Failure      500  {object}  middleware.ErrorResponse
+// @Router       /notifications/{id}/read [patch]
 func (h *Handler) markRead(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	claims, ok := appMiddleware.ClaimsFrom(ctx)

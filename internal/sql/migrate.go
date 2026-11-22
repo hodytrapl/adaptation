@@ -17,7 +17,7 @@ import (
 
 	// Регистрируем database/sql-драйвер под именем "pgx".
 	// Если у тебя уже используется pgx в других слоях — импорт можно вынести в один файл пакета.
-	_ "github.com/jackc/pgx/v5/stdlib"
+	_ "github.com/lib/pq"
 )
 
 //go:embed migrations/*.sql
@@ -25,9 +25,9 @@ var migrationsFS embed.FS
 
 type Config struct {
 	// DSN -> postgres://user:pass@host:5432/db?sslmode=disable
-	DSN string
+	DSN             string
 	MigrationsTable string
-	Timeout time.Duration
+	Timeout         time.Duration
 }
 
 // RunUp накатывает все недостающие миграции.
@@ -116,7 +116,7 @@ func newMigrator(cfg Config) (*migrate.Migrate, func(), error) {
 		return nil, nil, errors.New("migrate: empty DSN")
 	}
 
-	db, err := sql.Open("pgx", cfg.DSN)
+	db, err := sql.Open("postgres", cfg.DSN)
 	if err != nil {
 		return nil, nil, fmt.Errorf("migrate: open db: %w", err)
 	}

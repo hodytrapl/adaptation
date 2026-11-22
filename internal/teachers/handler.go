@@ -65,6 +65,18 @@ func (h *Handler) Router() http.Handler {
 	return r
 }
 
+// ListTeachers godoc
+// @Summary      Список преподавателей
+// @Tags         teachers
+// @Produce      json
+// @Param        department  query     string  false  "Кафедра"
+// @Param        q           query     string  false  "Поиск по ФИО"
+// @Param        room_id     query     int     false  "ID комнаты"
+// @Param        limit       query     int     false  "Размер страницы"
+// @Param        offset      query     int     false  "Смещение"
+// @Success 200 {object} teachers.ListResponse
+// @Failure      500  {object}  middleware.ErrorResponse
+// @Router       /teachers [get]
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := r.URL.Query()
@@ -101,6 +113,16 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(page)
 }
 
+// GetTeacher godoc
+// @Summary      Преподаватель по ID
+// @Tags         teachers
+// @Produce      json
+// @Param        id  path      int  true  "ID преподавателя"
+// @Success      200  {object}  teachers.Teacher
+// @Failure      400  {object}  middleware.ErrorResponse
+// @Failure      404  {object}  middleware.ErrorResponse
+// @Failure      500  {object}  middleware.ErrorResponse
+// @Router       /teachers/{id} [get]
 func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id, ok := h.parseID(w, r)
@@ -119,6 +141,19 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(tch)
 }
 
+// CreateTeacher godoc
+// @Summary      Создать преподавателя
+// @Tags         teachers
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        request  body      teachers.CreateTeacherRequest  true  "Данные преподавателя"
+// @Success      201      {object}  teachers.Teacher
+// @Failure      400      {object}  middleware.ErrorResponse
+// @Failure      401      {object}  middleware.ErrorResponse
+// @Failure      403      {object}  middleware.ErrorResponse
+// @Failure      500      {object}  middleware.ErrorResponse
+// @Router       /teachers [post]
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -147,6 +182,21 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(created)
 }
 
+// UpdateTeacher godoc
+// @Summary      Обновить преподавателя
+// @Tags         teachers
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id       path      int                          true  "ID преподавателя"
+// @Param        request  body      teachers.UpdateTeacherRequest  true  "Поля для обновления"
+// @Success      200      {object}  teachers.Teacher
+// @Failure      400      {object}  middleware.ErrorResponse
+// @Failure      401      {object}  middleware.ErrorResponse
+// @Failure      403      {object}  middleware.ErrorResponse
+// @Failure      404      {object}  middleware.ErrorResponse
+// @Failure      500      {object}  middleware.ErrorResponse
+// @Router       /teachers/{id} [patch]
 func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id, ok := h.parseID(w, r)
@@ -177,6 +227,18 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(updated)
 }
 
+// DeleteTeacher godoc
+// @Summary      Удалить преподавателя
+// @Tags         teachers
+// @Security     BearerAuth
+// @Param        id  path  int  true  "ID преподавателя"
+// @Success      204  "Удалено"
+// @Failure      400  {object}  middleware.ErrorResponse
+// @Failure      401  {object}  middleware.ErrorResponse
+// @Failure      403  {object}  middleware.ErrorResponse
+// @Failure      404  {object}  middleware.ErrorResponse
+// @Failure      500  {object}  middleware.ErrorResponse
+// @Router       /teachers/{id} [delete]
 func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id, ok := h.parseID(w, r)
