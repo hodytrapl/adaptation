@@ -35,7 +35,7 @@ func NewHandler(svc *Service, verifier appMiddleware.Verifier) *Handler {
 //
 //	r.Mount("/api/v1/users", usersHandler.Router())
 //
-// Весь модуль закрыт: AuthMiddleware + RequireRole("super_admin").
+// Весь модуль закрыт: AuthMiddleware + RequireRole("super-admin").
 func (h *Handler) Router() http.Handler {
 	r := chi.NewRouter()
 	r.Use(appMiddleware.JSONHeaderMiddleware)
@@ -51,7 +51,7 @@ func (h *Handler) Router() http.Handler {
 	r.Use(appMiddleware.BodyLimitMiddleware(1 << 20))
 
 	r.Use(appMiddleware.AuthMiddleware(h.authVerifier))
-	r.Use(appMiddleware.RequireRole("super_admin"))
+	r.Use(appMiddleware.RequireRole("super-admin"))
 
 	r.Get("/", h.list)
 	r.Post("/", h.create)

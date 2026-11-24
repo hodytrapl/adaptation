@@ -97,7 +97,7 @@ func setupAuth(t *testing.T) (http.Handler, *fakeStore, *Service) {
 	t.Helper()
 
 	fs := newFakeStore()
-	hash, err := bcrypt.GenerateFromPassword([]byte("admin123"), bcrypt.MinCost)
+	hash, err := bcrypt.GenerateFromPassword([]byte("12345678"), bcrypt.MinCost)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +106,7 @@ func setupAuth(t *testing.T) (http.Handler, *fakeStore, *Service) {
 		Login:        "admin",
 		Name:         "Administrator",
 		PasswordHash: string(hash),
-		Role:         Role{ID: 1, Name: "super_admin", Scopes: []string{"*:*"}},
+		Role:         Role{ID: 1, Name: "super-admin", Scopes: []string{"*:*"}},
 	})
 
 	svc := NewService(fs, Config{
@@ -148,7 +148,7 @@ func TestLoginAndMe(t *testing.T) {
 
 	// 1) login success
 	rec := doJSON(t, router, http.MethodPost, "/api/v1/auth/login",
-		`{"login":"admin","password":"admin123"}`, nil)
+		`{"login":"admin","password":"12345678"}`, nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("login: %d %s", rec.Code, rec.Body.String())
 	}
@@ -192,7 +192,7 @@ func TestRefreshRotationAndReuse(t *testing.T) {
 
 	// login
 	rec := doJSON(t, router, http.MethodPost, "/api/v1/auth/login",
-		`{"login":"admin","password":"admin123"}`, nil)
+		`{"login":"admin","password":"12345678"}`, nil)
 	var first TokenPair
 	_ = json.NewDecoder(rec.Body).Decode(&first)
 
@@ -227,7 +227,7 @@ func TestLogout(t *testing.T) {
 	router, _, _ := setupAuth(t)
 
 	rec := doJSON(t, router, http.MethodPost, "/api/v1/auth/login",
-		`{"login":"admin","password":"admin123"}`, nil)
+		`{"login":"admin","password":"12345678"}`, nil)
 	var pair TokenPair
 	_ = json.NewDecoder(rec.Body).Decode(&pair)
 

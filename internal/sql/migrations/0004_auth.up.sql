@@ -3,7 +3,7 @@ BEGIN;
 -- 1) Роли под ТЗ: super_admin, admin, moderator, client, teacher.
 --    moderator уже есть из 0003 — ON CONFLICT обновит scopes до единого формата.
 INSERT INTO roles (name, scopes) VALUES
-    ('super_admin', ARRAY['*:*']),
+    ('super-admin', ARRAY['*:*']),
     ('admin',       ARRAY[
         'feedback:admin','map:admin','teachers:admin','events:admin',
         'qa:admin','users:admin'
