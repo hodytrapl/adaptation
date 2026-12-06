@@ -3,129 +3,119 @@ package qa
 import (
 	"context"
 	"errors"
-	"log"
+	"strings"
 	"time"
 )
 
-// ErrInvalidStatus — попытка действия не из того статуса.
-var ErrInvalidStatus = errors.New("qa: invalid status for this operation")
-
-// Notifier — уведомления. Уведомляем ТОЛЬКО модератора
-// (по ТЗ: «опубликовано» / «отклонено, комментарий»).
-type Notifier interface {
-	QAPublished(ctx context.Context, q *QA) error
-	QARejected(ctx context.Context, q *QA) error
-}
+// ErrEmptyText — пустой (или из одних пробелов) текст вопроса, ответа или имени категории.
+var ErrEmptyText = errors.New("qa: text must not be empty")
 
 type Service struct {
-	store    Store
-	notifier Notifier
+	store Store
 }
 
-func NewService(store Store, notifier Notifier) *Service {
-	return &Service{store: store, notifier: notifier}
+func NewService(store Store) *Service {
+	return &Service{store: store}
 }
 
-// Create — публичное создание. senderID берётся из handler'а:
-// если клиент авторизован — claims.UserID, иначе из тела (или nil).
-func (s *Service) Create(ctx context.Context, req CreateQARequest) (*QA, error) {
-	q := &QA{
-		KeyID:       req.KeyID,
-		SenderID:    req.SenderID,
-		TypeForumID: req.TypeForumID,
-		Title:       req.Title,
-		Description: req.Description,
-		Tags:        req.Tags,
+// ---- вопросы ----
+
+// Create — senderID приходит из токена (handler), не из тела запроса.
+func (s *Service) Create(ctx context.Context, senderID int64, req CreateQARequest) (*QA, error) {
+	content := strings.TrimSpace(req.Content)
+	if content == "" {
+		return nil, ErrEmptyText
 	}
-	return s.store.Create(ctx, q)
+	return s.store.Create(ctx, &QA{
+		KeyID:    req.KeyID,
+		SenderID: senderID,
+		Content:  content,
+	})
 }
 
-// GetPublic — для публичного GET. Возвращает ErrNotFound, если статус != published
-// (не 403 — не раскрываем существование неопубликованных).
-func (s *Service) GetPublic(ctx context.Context, id int64) (*QA, error) {
-	q, err := s.store.GetByID(ctx, id)
+// GetMine — свой вопрос с ответом. Чужой → ErrNotFound (не раскрываем существование).
+func (s *Service) GetMine(ctx context.Context, id, senderID int64) (*QA, error) {
+	return s.store.GetMine(ctx, id, senderID)
+}
+
+func (s *Service) ListMine(ctx context.Context, senderID int64, limit, offset int) (*QAPage, error) {
+	items, total, err := s.store.ListBySender(ctx, senderID, limit, offset)
 	if err != nil {
 		return nil, err
 	}
-	if q.StatusID != StatusPublished {
-		return nil, ErrNotFound
-	}
-	return q, nil
+	return newQAPage(items, total, limit, offset), nil
 }
 
-// GetForModeration — для админа/модератора, любой статус.
-func (s *Service) GetForModeration(ctx context.Context, id int64) (*QA, error) {
-	return s.store.GetByID(ctx, id)
-}
-
-func (s *Service) PublicList(ctx context.Context, f ListFilter) (*ListResponse, error) {
-	items, total, err := s.store.PublicList(ctx, f)
+func (s *Service) AdminList(ctx context.Context, f AdminFilter) (*QAPage, error) {
+	items, total, err := s.store.AdminList(ctx, f)
 	if err != nil {
 		return nil, err
 	}
-	return normalizePage(items, total, f.Limit, f.Offset), nil
+	return newQAPage(items, total, f.Limit, f.Offset), nil
 }
 
-func (s *Service) ModerationList(ctx context.Context, f ModerationFilter) (*ListResponse, error) {
-	items, total, err := s.store.ListByStatus(ctx, f)
-	if err != nil {
-		return nil, err
-	}
-	return normalizePage(items, total, f.Limit, f.Offset), nil
-}
-
-// Answer — модератор даёт/обновляет ответ. Статус → pending_review.
-func (s *Service) Answer(ctx context.Context, id, moderatorID int64, answer string) (*QA, error) {
+// Answer — ответ super-admin'а. Кто ответил, не храним. Ответить можно один раз.
+func (s *Service) Answer(ctx context.Context, id int64, answer string) (*QA, error) {
+	answer = strings.TrimSpace(answer)
 	if answer == "" {
-		return nil, errors.New("qa: empty answer")
+		return nil, ErrEmptyText
 	}
-	q, err := s.store.Answer(ctx, id, moderatorID, answer, time.Now().UTC())
+	return s.store.Answer(ctx, id, answer, time.Now().UTC())
+}
+
+// ---- категории ----
+
+func (s *Service) CreateCategory(ctx context.Context, req CategoryRequest) (*Category, error) {
+	name := strings.TrimSpace(req.Name)
+	if name == "" {
+		return nil, ErrEmptyText
+	}
+	return s.store.CreateCategory(ctx, name)
+}
+
+func (s *Service) UpdateCategory(ctx context.Context, id int64, req CategoryRequest) (*Category, error) {
+	name := strings.TrimSpace(req.Name)
+	if name == "" {
+		return nil, ErrEmptyText
+	}
+	return s.store.UpdateCategory(ctx, id, name)
+}
+
+func (s *Service) DeleteCategory(ctx context.Context, id int64) error {
+	return s.store.DeleteCategory(ctx, id)
+}
+
+func (s *Service) ListCategories(ctx context.Context) ([]Category, error) {
+	return s.store.ListCategories(ctx)
+}
+
+// ---- FAQ ----
+
+// MoveToFAQ — добавить отвеченный вопрос в FAQ или перенести в другую категорию.
+func (s *Service) MoveToFAQ(ctx context.Context, questionID, categoryID int64) (*FAQItem, error) {
+	return s.store.AddToFAQ(ctx, questionID, categoryID)
+}
+
+func (s *Service) RemoveFromFAQ(ctx context.Context, questionID int64) error {
+	return s.store.RemoveFromFAQ(ctx, questionID)
+}
+
+func (s *Service) ListFAQ(ctx context.Context, f FAQFilter) (*FAQPage, error) {
+	items, total, err := s.store.ListFAQ(ctx, f)
 	if err != nil {
 		return nil, err
 	}
-	return q, nil
+	limit, offset := normalizePaging(f.Limit, f.Offset)
+	if items == nil {
+		items = []FAQItem{} // чтобы JSON был [], а не null
+	}
+	return &FAQPage{Items: items, Total: total, Limit: limit, Offset: offset}, nil
 }
 
-// Approve — админ публикует. Уведомляем модератора.
-func (s *Service) Approve(ctx context.Context, id, reviewerID int64) (*QA, error) {
-	q, err := s.store.Publish(ctx, id, reviewerID, time.Now().UTC())
-	if err != nil {
-		return nil, err
-	}
-	if s.notifier != nil {
-		if err := s.notifier.QAPublished(ctx, q); err != nil {
-			log.Printf("notify qa_published id=%d: %v", q.ID, err)
-		}
-	}
-	return q, nil
-}
-
-// Reject — админ отклоняет с комментарием. Уведомляем модератора с комментарием.
-func (s *Service) Reject(ctx context.Context, id, reviewerID int64, comment string) (*QA, error) {
-	if comment == "" {
-		return nil, errors.New("qa: empty comment")
-	}
-	q, err := s.store.Reject(ctx, id, reviewerID, comment, time.Now().UTC())
-	if err != nil {
-		return nil, err
-	}
-	if s.notifier != nil {
-		if err := s.notifier.QARejected(ctx, q); err != nil {
-			log.Printf("notify qa_rejected id=%d: %v", q.ID, err)
-		}
-	}
-	return q, nil
-}
-
-func normalizePage(items []QA, total, limit, offset int) *ListResponse {
-	if limit <= 0 || limit > 100 {
-		limit = 20
-	}
-	if offset < 0 {
-		offset = 0
-	}
+func newQAPage(items []QA, total, limit, offset int) *QAPage {
+	limit, offset = normalizePaging(limit, offset)
 	if items == nil {
 		items = []QA{}
 	}
-	return &ListResponse{Items: items, Total: total, Limit: limit, Offset: offset}
+	return &QAPage{Items: items, Total: total, Limit: limit, Offset: offset}
 }

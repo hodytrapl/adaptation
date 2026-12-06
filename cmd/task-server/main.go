@@ -133,9 +133,8 @@ func main() {
 	teachersHandler := teachers.NewHandler(teachersSvc, authSvc)
 
 	//qa
-	qaNotifier := notify.NewQAAdapter(notifySvc)
 	qaStore := qa.NewStore(db)
-	qaSvc := qa.NewService(qaStore, qaNotifier)
+	qaSvc := qa.NewService(qaStore)
 	qaHandler := qa.NewHandler(qaSvc, authSvc)
 
 	//users

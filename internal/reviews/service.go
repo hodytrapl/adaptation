@@ -41,18 +41,11 @@ func NewService(store Store, notifier Notifier) *Service {
 }
 
 func (s *Service) Create(ctx context.Context, req CreateReviewRequest) (*Review, error) {
-	tags := req.Tags
-	if tags == nil {
-		tags = []string{}
-	}
-
 	r := &Review{
 		KeyID:       req.KeyID,
 		SenderID:    req.SenderID,
-		TypeForumID: req.TypeForumID,
 		Title:       req.Title,
 		Description: req.Description,
-		Tags:        tags,
 		StatusID:    StatusNew,
 	}
 	created, err := s.store.Create(ctx, r)
@@ -100,9 +93,6 @@ func (s *Service) Update(ctx context.Context, id int64, req UpdateReviewRequest)
 	}
 	if req.Description != nil {
 		cur.Description = *req.Description
-	}
-	if req.Tags != nil {
-		cur.Tags = *req.Tags
 	}
 	return s.store.Update(ctx, cur)
 }

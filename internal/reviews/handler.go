@@ -136,10 +136,8 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 // @Summary      Список отзывов
 // @Tags         reviews
 // @Produce      json
-// @Param        tag             query     string  false  "Тег"
 // @Param        status_id       query     int     false  "ID статуса"
 // @Param        sender_id       query     int     false  "ID отправителя"
-// @Param        type_forum_id   query     int     false  "ID типа форума"
 // @Param        limit           query     int     false  "Размер страницы"
 // @Param        offset          query     int     false  "Смещение"
 // @Success      200  {object}  reviews.ListResponse
@@ -147,10 +145,8 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 // @Router       /reviews [get]
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	filter := ListFilter{}
 
-	filter := ListFilter{
-		Tag: r.URL.Query().Get("tag"),
-	}
 	if v := r.URL.Query().Get("status_id"); v != "" {
 		if n, err := strconv.ParseInt(v, 10, 64); err == nil {
 			filter.StatusID = n
@@ -159,11 +155,6 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	if v := r.URL.Query().Get("sender_id"); v != "" {
 		if n, err := strconv.ParseInt(v, 10, 64); err == nil {
 			filter.SenderID = n
-		}
-	}
-	if v := r.URL.Query().Get("type_forum_id"); v != "" {
-		if n, err := strconv.ParseInt(v, 10, 64); err == nil {
-			filter.TypeForumID = n
 		}
 	}
 	if v := r.URL.Query().Get("limit"); v != "" {

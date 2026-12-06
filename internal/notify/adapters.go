@@ -3,40 +3,8 @@ package notify
 import (
 	"context"
 
-	"task-manager/internal/qa"
 	"task-manager/internal/reviews"
 )
-
-// QAAdapter реализует qa.Notifier поверх Service.
-//
-// Уведомляем ТОЛЬКО модератора, который давал ответ
-// (q.ModeratorID). Если ответа не было (например, reject до answer) — тихо пропускаем.
-type QAAdapter struct{ svc *Service }
-
-func NewQAAdapter(svc *Service) *QAAdapter { return &QAAdapter{svc: svc} }
-
-func (a *QAAdapter) QAPublished(ctx context.Context, q *qa.QA) error {
-	if q == nil || q.ModeratorID == nil {
-		return nil
-	}
-	return a.svc.Notify(ctx, *q.ModeratorID, KindQAPublished, map[string]any{
-		"qa_id":  q.ID,
-		"title":  q.Title,
-		"status": "published",
-	})
-}
-
-func (a *QAAdapter) QARejected(ctx context.Context, q *qa.QA) error {
-	if q == nil || q.ModeratorID == nil {
-		return nil
-	}
-	return a.svc.Notify(ctx, *q.ModeratorID, KindQARejected, map[string]any{
-		"qa_id":   q.ID,
-		"title":   q.Title,
-		"comment": q.ReviewComment,
-		"status":  "needs_revision",
-	})
-}
 
 // ReviewsAdapter реализует reviews.Notifier поверх Service.
 //

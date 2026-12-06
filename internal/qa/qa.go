@@ -1,101 +1,109 @@
-// Package qa — модуль «Вопрос-ответ».
+// Package qa — модуль «Вопрос-ответ» (лёгкая техподдержка + FAQ).
+//
+// Вопрос задаёт залогиненный пользователь, отвечает только super-admin
+// (скоуп qa:manage). Ответ видит только автор вопроса.
+// Super-admin может перенести отвеченный вопрос в FAQ (таблица faq) и выбрать
+// категорию: тогда вопрос и ответ становятся публичными, без автора.
 package qa
 
 import "time"
 
-// Well-known status IDs — совпадают с миграцией 0002 + 0008.
-// ВАЖНО: StatusNew пересекается с reviews.StatusNew — это ОК, у них разные таблицы.
 const (
-	StatusNew           int64 = 1
-	StatusPendingReview int64 = 6
-	StatusPublished     int64 = 7
-	StatusNeedsRevision int64 = 8
+	defaultLimit = 20
+	maxLimit     = 100
 )
 
-// Transition разрешена? — state machine workflow.
-func CanTransition(from, to int64) bool {
-	switch from {
-	case StatusNew:
-		return to == StatusPendingReview
-	case StatusPendingReview:
-		return to == StatusPublished || to == StatusNeedsRevision
-	case StatusNeedsRevision:
-		return to == StatusPendingReview
-	default:
-		return false
+// normalizePaging приводит limit/offset к допустимым значениям.
+// Используется и в storage, и в service, чтобы правила были в одном месте.
+func normalizePaging(limit, offset int) (int, int) {
+	if limit <= 0 || limit > maxLimit {
+		limit = defaultLimit
 	}
+	if offset < 0 {
+		offset = 0
+	}
+	return limit, offset
 }
 
-// QA — доменная модель.
+// QA — вопрос пользователя и ответ на него. Один-в-один с таблицей qa_a.
 //
-// SenderID, ModeratorID, ReviewerID — указатели, потому что:
-//   - SenderID nil → вопрос от гостя;
-//   - ModeratorID nil → ответа ещё нет;
-//   - ReviewerID nil → ревью ещё не было.
+// Answer == nil и AnsweredAt == nil → ответа ещё нет (отдельного статуса нет).
 type QA struct {
-	ID          int64     `json:"id"`
-	KeyID       int64     `json:"key_id"`
-	SenderID    *int64    `json:"sender_id,omitempty"`
-	TypeForumID int64     `json:"type_forum_id"`
-	Title       string    `json:"title"`
-	Description string    `json:"description"`
-	Tags        []string  `json:"tags"`
-	StatusID    int64     `json:"status_id"`
-	CreatedAt   time.Time `json:"created_at"`
-
-	// Ответ модератора
-	ModeratorID *int64     `json:"moderator_id,omitempty"`
-	Answer      string     `json:"answer"`
-	AnsweredAt  *time.Time `json:"answered_at,omitempty"`
-
-	// Ревью админа
-	ReviewerID    *int64     `json:"reviewer_id,omitempty"`
-	ReviewComment string     `json:"review_comment"`
-	ReviewedAt    *time.Time `json:"reviewed_at,omitempty"`
+	ID         int64      `json:"id"`
+	KeyID      int64      `json:"key_id"`
+	SenderID   int64      `json:"sender_id"`
+	Content    string     `json:"content"`
+	Answer     *string    `json:"answer"`
+	AnsweredAt *time.Time `json:"answered_at"`
+	CreatedAt  time.Time  `json:"created_at"`
 }
 
-// CreateQARequest — POST /api/v1/qa (публично).
-//
-// SenderID в теле — только fallback, если запрос без auth.
-// Если клиент авторизован — handler берёт sender_id из claims, а это поле игнорируется.
+// CreateQARequest — POST /api/v1/qa. Автор берётся из токена, не из тела.
 type CreateQARequest struct {
-	KeyID       int64    `json:"key_id"        validate:"required,min=1"`
-	SenderID    *int64   `json:"sender_id"     validate:"omitempty,min=1"`
-	TypeForumID int64    `json:"type_forum_id" validate:"omitempty,min=1"`
-	Title       string   `json:"title"         validate:"required,max=500"`
-	Description string   `json:"description"   validate:"max=10000"`
-	Tags        []string `json:"tags"          validate:"max=20,dive,max=50"`
+	KeyID   int64  `json:"key_id"  validate:"required,min=1"`
+	Content string `json:"content" validate:"required,max=10000"`
 }
 
-// AnswerQARequest — POST /api/v1/qa/{id}/answer (модератор).
+// AnswerQARequest — POST /api/v1/qa/{id}/answer (super-admin).
 type AnswerQARequest struct {
-	Answer string `json:"answer" validate:"required,min=1,max=10000"`
+	Answer string `json:"answer" validate:"required,max=10000"`
 }
 
-// RejectQARequest — POST /api/v1/qa/{id}/reject (админ).
-type RejectQARequest struct {
-	Comment string `json:"comment" validate:"required,min=1,max=2000"`
+// Category — категория частых вопросов (таблица question_categores).
+type Category struct {
+	ID        int64     `json:"id"`
+	Name      string    `json:"name"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
-// ListFilter — фильтры для публичного списка.
-type ListFilter struct {
-	TypeForumID int64
-	Tag         string
-	Limit       int
-	Offset      int
+// CategoryRequest — тело POST/PUT для категорий (super-admin).
+type CategoryRequest struct {
+	Name string `json:"name" validate:"required,max=100"`
 }
 
-// ModerationFilter — фильтры для очередей админа/модератора.
-type ModerationFilter struct {
-	StatusID    int64 // например, StatusPendingReview для админа
-	ModeratorID int64 // для модератора: «мои needs_revision»
-	Limit       int
-	Offset      int
+// FAQItem — частый вопрос: вопрос + ответ + категория. Без sender_id: публичный.
+type FAQItem struct {
+	ID         int64     `json:"id"`
+	QuestionID int64     `json:"question_id"`
+	CategoryID int64     `json:"category_id"`
+	Content    string    `json:"content"`
+	Answer     string    `json:"answer"`
+	CreatedAt  time.Time `json:"created_at"`
 }
 
-type ListResponse struct {
+// MoveToFAQRequest — POST /api/v1/qa/{id}/faq (super-admin).
+// Повторный вызов с другой категорией «переносит» вопрос.
+type MoveToFAQRequest struct {
+	CategoryID int64 `json:"category_id" validate:"required,min=1"`
+}
+
+// AdminFilter — фильтр списка для super-admin.
+// Answered: nil — все, true — только отвеченные, false — только без ответа.
+type AdminFilter struct {
+	Answered *bool
+	Limit    int
+	Offset   int
+}
+
+// FAQFilter — фильтр публичного списка FAQ.
+type FAQFilter struct {
+	CategoryID int64
+	Limit      int
+	Offset     int
+}
+
+// QAPage — страница вопросов.
+type QAPage struct {
 	Items  []QA `json:"items"`
 	Total  int  `json:"total"`
 	Limit  int  `json:"limit"`
 	Offset int  `json:"offset"`
+}
+
+// FAQPage — страница частых вопросов.
+type FAQPage struct {
+	Items  []FAQItem `json:"items"`
+	Total  int       `json:"total"`
+	Limit  int       `json:"limit"`
+	Offset int       `json:"offset"`
 }

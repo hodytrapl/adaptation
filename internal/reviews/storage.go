@@ -7,8 +7,6 @@ import (
 	"fmt"
 	"strings"
 	"time"
-
-	"github.com/lib/pq"
 )
 
 // ErrNotFound — единая ошибка "запись не найдена".
@@ -31,27 +29,26 @@ func NewStore(db *sql.DB) Store {
 	return &pgStore{db: db}
 }
 
-const reviewColumns = `id, key_id, sender_id, type_forum_id, title, description, tags, status_id, created_at`
+const reviewColumns = `id, key_id, sender_id, title, description, status_id, created_at`
 
 func scanReview(row interface {
 	Scan(dest ...any) error
 }, r *Review) error {
 	return row.Scan(
-		&r.ID, &r.KeyID, &r.SenderID, &r.TypeForumID,
-		&r.Title, &r.Description, pq.Array(&r.Tags), &r.StatusID, &r.CreatedAt,
+		&r.ID, &r.KeyID, &r.SenderID,
+		&r.Title, &r.Description, &r.StatusID, &r.CreatedAt,
 	)
 }
 
 func (s *pgStore) Create(ctx context.Context, r *Review) (*Review, error) {
 	const q = `
-		INSERT INTO reviews (key_id, sender_id, type_forum_id, title, description, tags, status_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		INSERT INTO reviews (key_id, sender_id, title, description, status_id)
+		VALUES ($1, $2, $3, $4, $5)
 		RETURNING ` + reviewColumns
 
 	out := *r
 	err := scanReview(s.db.QueryRowContext(ctx, q,
-		r.KeyID, r.SenderID, r.TypeForumID, r.Title, r.Description,
-		pq.Array(r.Tags), r.StatusID,
+		r.KeyID, r.SenderID, r.Title, r.Description, r.StatusID,
 	), &out)
 	if err != nil {
 		return nil, fmt.Errorf("create review: %w", err)
@@ -89,13 +86,6 @@ func (s *pgStore) List(ctx context.Context, f ListFilter) ([]Review, int, error)
 	}
 	if f.SenderID > 0 {
 		add("sender_id = $%d", f.SenderID)
-	}
-	if f.TypeForumID > 0 {
-		add("type_forum_id = $%d", f.TypeForumID)
-	}
-	if f.Tag != "" {
-		// ANY(tags) — самый простой способ проверить «есть ли тег в массиве».
-		add("$%d = ANY(tags)", f.Tag)
 	}
 
 	where := ""
@@ -150,13 +140,13 @@ func (s *pgStore) List(ctx context.Context, f ListFilter) ([]Review, int, error)
 func (s *pgStore) Update(ctx context.Context, r *Review) (*Review, error) {
 	const q = `
 		UPDATE reviews
-		SET title = $1, description = $2, tags = $3
-		WHERE id = $4
+		SET title = $1, description = $2
+		WHERE id = $3
 		RETURNING ` + reviewColumns
 
 	out := *r
 	err := scanReview(s.db.QueryRowContext(ctx, q,
-		r.Title, r.Description, pq.Array(r.Tags), r.ID,
+		r.Title, r.Description, r.ID,
 	), &out)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound

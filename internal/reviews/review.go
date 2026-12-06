@@ -12,7 +12,6 @@ const (
 	StatusInProgress int64 = 2
 	StatusResolved   int64 = 3
 	StatusRejected   int64 = 4
-	StatusClosed     int64 = 5
 )
 
 // StatusTransitions — state machine смены статуса.
@@ -26,7 +25,6 @@ var StatusTransitions = map[int64][]int64{
 	StatusInProgress: {StatusResolved, StatusRejected},
 	StatusResolved:   {},
 	StatusRejected:   {},
-	StatusClosed:     {},
 }
 
 // CanTransition проверяет, разрешён ли переход from → to.
@@ -47,10 +45,8 @@ type Review struct {
 	ID          int64     `json:"id"`
 	KeyID       int64     `json:"key_id"`
 	SenderID    int64     `json:"sender_id"`
-	TypeForumID int64     `json:"type_forum_id"`
 	Title       string    `json:"title"`
 	Description string    `json:"description"`
-	Tags        []string  `json:"tags"`
 	StatusID    int64     `json:"status_id"`
 	CreatedAt   time.Time `json:"created_at"`
 }
@@ -61,20 +57,17 @@ type Review struct {
 // (r.Context() → claims.sub), а из тела запроса удалить.
 // Сейчас оставлен в теле, чтобы можно было тестировать до auth.
 type CreateReviewRequest struct {
-	KeyID       int64    `json:"key_id"        validate:"required,min=1"`
-	SenderID    int64    `json:"sender_id"     validate:"required,min=1"`
-	TypeForumID int64    `json:"type_forum_id" validate:"required,min=1"`
-	Title       string   `json:"title"         validate:"required,max=500"`
-	Description string   `json:"description"   validate:"max=5000"`
-	Tags        []string `json:"tags"          validate:"max=20,dive,max=50"`
+	KeyID       int64  `json:"key_id"      validate:"required,min=1"`
+	SenderID    int64  `json:"sender_id"   validate:"required,min=1"`
+	Title       string `json:"title"       validate:"required,max=500"`
+	Description string `json:"description" validate:"max=5000"`
 }
 
 // UpdateReviewRequest — DTO для PATCH /api/v1/reviews/{id}.
 // Указатели, чтобы отличать "поле не передано" от "передано пустое".
 type UpdateReviewRequest struct {
-	Title       *string   `json:"title"       validate:"omitempty,max=500"`
-	Description *string   `json:"description" validate:"omitempty,max=5000"`
-	Tags        *[]string `json:"tags"        validate:"omitempty,max=20,dive,max=50"`
+	Title       *string `json:"title"       validate:"omitempty,max=500"`
+	Description *string `json:"description" validate:"omitempty,max=5000"`
 }
 
 // ChangeStatusRequest — DTO для POST /api/v1/reviews/{id}/status.
@@ -84,12 +77,10 @@ type ChangeStatusRequest struct {
 
 // ListFilter — фильтры для GET /api/v1/reviews.
 type ListFilter struct {
-	StatusID    int64
-	SenderID    int64
-	TypeForumID int64
-	Tag         string
-	Limit       int
-	Offset      int
+	StatusID int64
+	SenderID int64
+	Limit    int
+	Offset   int
 }
 
 // ListResponse — обёртка для списочного ответа: items + total + пагинация.

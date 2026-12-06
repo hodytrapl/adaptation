@@ -12,9 +12,9 @@ CREATE INDEX IF NOT EXISTS idx_roles_scopes ON roles USING GIN(scopes);
 CREATE TABLE IF NOT EXISTS scopes (
     name        VARCHAR(100) PRIMARY KEY,        -- 'feedback:read'
     module      VARCHAR(50)  NOT NULL,           -- 'feedback'
-    action      VARCHAR(20)  NOT NULL,           -- 'read' | 'write' | 'admin'
+    action      VARCHAR(20)  NOT NULL,           -- 'read' | 'write' | 'admin' | 'manage'
     created_at  TIMESTAMPTZ  NOT NULL DEFAULT now(),
-    CONSTRAINT scopes_action_chk CHECK (action IN ('read','write','admin'))
+    CONSTRAINT scopes_action_chk CHECK (action IN ('read','write','admin','manage'))
 );
 
 CREATE INDEX IF NOT EXISTS idx_scopes_module ON scopes(module);
@@ -29,18 +29,17 @@ INSERT INTO scopes (name, module, action) VALUES
     ('teachers:write','teachers','write'),
     ('events:read','events','read'),
     ('events:write','events','write'),
-    ('qa:read','qa','read'),
-    ('qa:write','qa','write')
+    -- qa: только super-admin (через '*:*'): ответы, FAQ, категории
+    ('qa:manage','qa','manage')
 ON CONFLICT (name) DO NOTHING;
 
--- 3) Сид роли moderator
+-- 3) Сид роли moderator (в qa модератор не участвует)
 INSERT INTO roles (name, scopes) VALUES
     ('moderator', ARRAY[
         'feedback:read','feedback:write',
         'map:read','map:write',
         'teachers:read','teachers:write',
-        'events:read','events:write',
-        'qa:read','qa:write'
+        'events:read','events:write'
     ])
 ON CONFLICT (name) DO UPDATE SET scopes = EXCLUDED.scopes;
 

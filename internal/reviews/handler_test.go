@@ -175,7 +175,7 @@ func TestCreateReview(t *testing.T) {
 	}{
 		{
 			name:     "success",
-			payload:  `{"key_id":1,"sender_id":1,"type_forum_id":1,"title":"Test","description":"desc","tags":["bug"]}`,
+			payload:  `{"key_id":1,"sender_id":1,"title":"Test","description":"desc"}`,
 			expected: http.StatusCreated,
 		},
 		{
@@ -185,12 +185,12 @@ func TestCreateReview(t *testing.T) {
 		},
 		{
 			name:     "missing title",
-			payload:  `{"key_id":1,"sender_id":1,"type_forum_id":1}`,
+			payload:  `{"key_id":1,"sender_id":1}`,
 			expected: http.StatusBadRequest,
 		},
 		{
 			name:     "unknown field",
-			payload:  `{"key_id":1,"sender_id":1,"type_forum_id":1,"title":"T","bogus":"x"}`,
+			payload:  `{"key_id":1,"sender_id":1,"title":"T","bogus":"x"}`,
 			expected: http.StatusBadRequest,
 		},
 	}
@@ -234,7 +234,7 @@ func TestChangeStatus(t *testing.T) {
 
 	// создаём отзыв
 	rec := doJSON(t, router, http.MethodPost, "/api/v1/reviews",
-		`{"key_id":1,"sender_id":1,"type_forum_id":1,"title":"T"}`)
+		`{"key_id":1,"sender_id":1,"title":"T"}`)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("setup: %d %s", rec.Code, rec.Body.String())
 	}
@@ -276,7 +276,7 @@ func TestList(t *testing.T) {
 	router := setupTestRouter(t)
 	for i := 0; i < 3; i++ {
 		rec := doJSON(t, router, http.MethodPost, "/api/v1/reviews",
-			fmt.Sprintf(`{"key_id":%d,"sender_id":1,"type_forum_id":1,"title":"T%d"}`, i+1, i+1))
+			fmt.Sprintf(`{"key_id":%d,"sender_id":1,"title":"T%d"}`, i+1, i+1))
 		if rec.Code != http.StatusCreated {
 			t.Fatalf("setup item %d: %d %s", i, rec.Code, rec.Body.String())
 		}

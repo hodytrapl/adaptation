@@ -176,38 +176,93 @@ definitions:
     properties:
       answer:
         maxLength: 10000
-        minLength: 1
         type: string
     required:
     - answer
     type: object
+  qa.Category:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: integer
+      name:
+        type: string
+    type: object
+  qa.CategoryRequest:
+    properties:
+      name:
+        maxLength: 100
+        type: string
+    required:
+    - name
+    type: object
   qa.CreateQARequest:
     properties:
-      description:
+      content:
         maxLength: 10000
         type: string
       key_id:
         minimum: 1
         type: integer
-      sender_id:
-        minimum: 1
-        type: integer
-      tags:
-        items:
-          type: string
-        maxItems: 20
-        type: array
-      title:
-        maxLength: 500
+    required:
+    - content
+    - key_id
+    type: object
+  qa.FAQItem:
+    properties:
+      answer:
         type: string
-      type_forum_id:
+      category_id:
+        type: integer
+      content:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: integer
+      question_id:
+        type: integer
+    type: object
+  qa.FAQPage:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/qa.FAQItem'
+        type: array
+      limit:
+        type: integer
+      offset:
+        type: integer
+      total:
+        type: integer
+    type: object
+  qa.MoveToFAQRequest:
+    properties:
+      category_id:
         minimum: 1
         type: integer
     required:
-    - key_id
-    - title
+    - category_id
     type: object
-  qa.ListResponse:
+  qa.QA:
+    properties:
+      answer:
+        type: string
+      answered_at:
+        type: string
+      content:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: integer
+      key_id:
+        type: integer
+      sender_id:
+        type: integer
+    type: object
+  qa.QAPage:
     properties:
       items:
         items:
@@ -219,52 +274,6 @@ definitions:
         type: integer
       total:
         type: integer
-    type: object
-  qa.QA:
-    properties:
-      answer:
-        type: string
-      answered_at:
-        type: string
-      created_at:
-        type: string
-      description:
-        type: string
-      id:
-        type: integer
-      key_id:
-        type: integer
-      moderator_id:
-        description: Ответ модератора
-        type: integer
-      review_comment:
-        type: string
-      reviewed_at:
-        type: string
-      reviewer_id:
-        description: Ревью админа
-        type: integer
-      sender_id:
-        type: integer
-      status_id:
-        type: integer
-      tags:
-        items:
-          type: string
-        type: array
-      title:
-        type: string
-      type_forum_id:
-        type: integer
-    type: object
-  qa.RejectQARequest:
-    properties:
-      comment:
-        maxLength: 2000
-        minLength: 1
-        type: string
-    required:
-    - comment
     type: object
   reviews.ChangeStatusRequest:
     properties:
@@ -285,22 +294,13 @@ definitions:
       sender_id:
         minimum: 1
         type: integer
-      tags:
-        items:
-          type: string
-        maxItems: 20
-        type: array
       title:
         maxLength: 500
         type: string
-      type_forum_id:
-        minimum: 1
-        type: integer
     required:
     - key_id
     - sender_id
     - title
-    - type_forum_id
     type: object
   reviews.ListResponse:
     properties:
@@ -329,25 +329,14 @@ definitions:
         type: integer
       status_id:
         type: integer
-      tags:
-        items:
-          type: string
-        type: array
       title:
         type: string
-      type_forum_id:
-        type: integer
     type: object
   reviews.UpdateReviewRequest:
     properties:
       description:
         maxLength: 5000
         type: string
-      tags:
-        items:
-          type: string
-        maxItems: 20
-        type: array
       title:
         maxLength: 500
         type: string
@@ -1057,45 +1046,12 @@ paths:
       tags:
       - notifications
   /qa:
-    get:
-      parameters:
-      - description: Тег
-        in: query
-        name: tag
-        type: string
-      - description: ID типа форума
-        in: query
-        name: type_forum_id
-        type: integer
-      - description: Размер страницы
-        in: query
-        name: limit
-        type: integer
-      - description: Смещение
-        in: query
-        name: offset
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/qa.ListResponse'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/middleware.ErrorResponse'
-      summary: Список опубликованных вопросов
-      tags:
-      - qa
     post:
       consumes:
       - application/json
-      description: Публичный роут. Если клиент прислал Bearer — sender_id берётся
-        из токена, иначе из тела.
+      description: Только для авторизованных. Автор берётся из токена.
       parameters:
-      - description: Текст вопроса и метаданные
+      - description: Текст вопроса
         in: body
         name: request
         required: true
@@ -1112,55 +1068,31 @@ paths:
           description: Bad Request
           schema:
             $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
             $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
       summary: Задать вопрос
-      tags:
-      - qa
-  /qa/{id}:
-    get:
-      parameters:
-      - description: ID вопроса
-        in: path
-        name: id
-        required: true
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/qa.QA'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/middleware.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/middleware.ErrorResponse'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/middleware.ErrorResponse'
-      summary: Опубликованный вопрос
       tags:
       - qa
   /qa/{id}/answer:
     post:
       consumes:
       - application/json
-      description: Ответ переводит вопрос в статус pending_review.
+      description: Ответить можно один раз. Повторный ответ — 409.
       parameters:
       - description: ID вопроса
         in: path
         name: id
         required: true
         type: integer
-      - description: Текст ответа
+      - description: Ответ
         in: body
         name: request
         required: true
@@ -1190,7 +1122,7 @@ paths:
           schema:
             $ref: '#/definitions/middleware.ErrorResponse'
         "409":
-          description: Неверный статус вопроса
+          description: Уже отвечен
           schema:
             $ref: '#/definitions/middleware.ErrorResponse'
         "500":
@@ -1199,25 +1131,73 @@ paths:
             $ref: '#/definitions/middleware.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Ответить на вопрос
+      summary: Ответить на вопрос (super-admin)
       tags:
       - qa
-  /qa/{id}/approve:
-    post:
-      description: Только для вопросов в статусе pending_review.
+  /qa/{id}/faq:
+    delete:
       parameters:
       - description: ID вопроса
         in: path
         name: id
         required: true
         type: integer
+      responses:
+        "204":
+          description: Убрано
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Убрать вопрос из FAQ (super-admin)
+      tags:
+      - qa
+    post:
+      consumes:
+      - application/json
+      description: Только для отвеченных вопросов. После этого вопрос и ответ публичны
+        (без автора).
+      parameters:
+      - description: ID вопроса
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Категория
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/qa.MoveToFAQRequest'
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/qa.QA'
+            $ref: '#/definitions/qa.FAQItem'
+        "400":
+          description: Нет такой категории
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
@@ -1231,7 +1211,7 @@ paths:
           schema:
             $ref: '#/definitions/middleware.ErrorResponse'
         "409":
-          description: Неверный статус
+          description: Вопрос без ответа
           schema:
             $ref: '#/definitions/middleware.ErrorResponse'
         "500":
@@ -1240,34 +1220,124 @@ paths:
             $ref: '#/definitions/middleware.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Опубликовать вопрос (админ)
+      summary: Добавить в FAQ / перенести в другую категорию (super-admin)
       tags:
       - qa
-  /qa/{id}/reject:
-    post:
-      consumes:
-      - application/json
-      description: Только для вопросов в статусе pending_review. Переводит вопрос
-        в needs_revision.
+  /qa/admin:
+    get:
       parameters:
-      - description: ID вопроса
-        in: path
-        name: id
-        required: true
+      - description: true — с ответом, false — без ответа
+        in: query
+        name: answered
+        type: boolean
+      - description: Размер страницы
+        in: query
+        name: limit
         type: integer
-      - description: Комментарий с причиной
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/qa.RejectQARequest'
+      - description: Смещение
+        in: query
+        name: offset
+        type: integer
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/qa.QA'
+            $ref: '#/definitions/qa.QAPage'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Все вопросы (super-admin)
+      tags:
+      - qa
+  /qa/categories:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/qa.Category'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      summary: Категории частых вопросов
+      tags:
+      - qa
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Название
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/qa.CategoryRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/qa.Category'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "409":
+          description: Такая категория уже есть
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Создать категорию (super-admin)
+      tags:
+      - qa
+  /qa/categories/{id}:
+    delete:
+      description: Нельзя удалить категорию, в которой есть вопросы FAQ (409).
+      parameters:
+      - description: ID категории
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: Удалено
         "400":
           description: Bad Request
           schema:
@@ -1285,7 +1355,7 @@ paths:
           schema:
             $ref: '#/definitions/middleware.ErrorResponse'
         "409":
-          description: Неверный статус
+          description: Conflict
           schema:
             $ref: '#/definitions/middleware.ErrorResponse'
         "500":
@@ -1294,21 +1364,35 @@ paths:
             $ref: '#/definitions/middleware.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Отклонить вопрос (админ)
+      summary: Удалить категорию (super-admin)
       tags:
       - qa
-  /qa/moderation/mine:
-    get:
-      description: 'Возвращает две корзины: новые вопросы (status=new) и свои вопросы
-        на доработке (status=needs_revision).'
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID категории
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Название
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/qa.CategoryRequest'
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/qa.Category'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
@@ -1317,16 +1401,57 @@ paths:
           description: Forbidden
           schema:
             $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "409":
+          description: Такая категория уже есть
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
             $ref: '#/definitions/middleware.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Очередь модератора
+      summary: Переименовать категорию (super-admin)
       tags:
       - qa
-  /qa/moderation/pending:
+  /qa/faq:
+    get:
+      parameters:
+      - description: ID категории
+        in: query
+        name: category_id
+        type: integer
+      - description: Размер страницы
+        in: query
+        name: limit
+        type: integer
+      - description: Смещение
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/qa.FAQPage'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      summary: Частые вопросы
+      tags:
+      - qa
+  /qa/my:
     get:
       parameters:
       - description: Размер страницы
@@ -1343,13 +1468,9 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/qa.ListResponse'
+            $ref: '#/definitions/qa.QAPage'
         "401":
           description: Unauthorized
-          schema:
-            $ref: '#/definitions/middleware.ErrorResponse'
-        "403":
-          description: Forbidden
           schema:
             $ref: '#/definitions/middleware.ErrorResponse'
         "500":
@@ -1358,16 +1479,49 @@ paths:
             $ref: '#/definitions/middleware.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Очередь pending_review (админ)
+      summary: Мои вопросы с ответами
+      tags:
+      - qa
+  /qa/my/{id}:
+    get:
+      description: Чужой вопрос возвращает 404.
+      parameters:
+      - description: ID вопроса
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/qa.QA'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Мой вопрос с ответом
       tags:
       - qa
   /reviews:
     get:
       parameters:
-      - description: Тег
-        in: query
-        name: tag
-        type: string
       - description: ID статуса
         in: query
         name: status_id
@@ -1375,10 +1529,6 @@ paths:
       - description: ID отправителя
         in: query
         name: sender_id
-        type: integer
-      - description: ID типа форума
-        in: query
-        name: type_forum_id
         type: integer
       - description: Размер страницы
         in: query

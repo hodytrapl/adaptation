@@ -21,22 +21,15 @@ CREATE TABLE IF NOT EXISTS roles (
     created_at  TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
 
--- statuses — статусы (используется в QaA и reviews)
+-- statuses — статусы отзывов (reviews)
 CREATE TABLE IF NOT EXISTS statuses (
     id          BIGSERIAL    PRIMARY KEY,
     name        VARCHAR(100) NOT NULL UNIQUE,
     created_at  TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
 
--- tags — справочник тегов
-CREATE TABLE IF NOT EXISTS tags (
-    id          BIGSERIAL    PRIMARY KEY,
-    name        VARCHAR(100) NOT NULL UNIQUE,
-    created_at  TIMESTAMPTZ  NOT NULL DEFAULT now()
-);
-
--- type_forum — типы форумных обращений (reviews / QaA)
-CREATE TABLE IF NOT EXISTS type_forum (
+-- question_categores — категории частых вопросов (FAQ)
+CREATE TABLE IF NOT EXISTS question_categores (
     id          BIGSERIAL    PRIMARY KEY,
     name        VARCHAR(100) NOT NULL UNIQUE,
     created_at  TIMESTAMPTZ  NOT NULL DEFAULT now()
@@ -69,19 +62,15 @@ CREATE TABLE IF NOT EXISTS reviews (
     id              BIGSERIAL    PRIMARY KEY,
     key_id          BIGINT       NOT NULL,             -- внешний идентификатор ключа/объекта
     sender_id       BIGINT       NOT NULL REFERENCES users(id)      ON DELETE RESTRICT,
-    type_forum_id   BIGINT       NOT NULL REFERENCES type_forum(id) ON DELETE RESTRICT,
     title           VARCHAR(500) NOT NULL,
     description     TEXT         NOT NULL DEFAULT '',
-    tags            TEXT[]       NOT NULL DEFAULT ARRAY[]::TEXT[],
     status_id       BIGINT       NOT NULL REFERENCES statuses(id)   ON DELETE RESTRICT,
     created_at      TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
 
 CREATE INDEX IF NOT EXISTS idx_reviews_key_id        ON reviews(key_id);
 CREATE INDEX IF NOT EXISTS idx_reviews_sender_id     ON reviews(sender_id);
-CREATE INDEX IF NOT EXISTS idx_reviews_type_forum_id ON reviews(type_forum_id);
 CREATE INDEX IF NOT EXISTS idx_reviews_status_id     ON reviews(status_id);
-CREATE INDEX IF NOT EXISTS idx_reviews_tags_gin      ON reviews USING GIN(tags);
 CREATE INDEX IF NOT EXISTS idx_reviews_created_at    ON reviews(created_at DESC);
 
 -- ---------------------------------------------------------------------
@@ -119,26 +108,40 @@ CREATE INDEX IF NOT EXISTS idx_map_build_building ON map_build(building);
 -- CREATE INDEX idx_map_build_coords ON map_build USING GIST(coordinates);
 
 -- ---------------------------------------------------------------------
--- qa_a — вопросы/ответы (QaA)
+-- qa_a — вопросы/ответы (лёгкая техподдержка).
+-- Без темы, статуса и категории: вопрос задаёт залогиненный пользователь,
+-- отвечает super-admin (кто именно — не храним). Ответ видит только автор.
+-- Состояние «отвечен» = answer IS NOT NULL.
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS qa_a (
-    id              BIGSERIAL    PRIMARY KEY,
-    key_id          BIGINT       NOT NULL,
-    sender_id       BIGINT       NOT NULL REFERENCES users(id)      ON DELETE RESTRICT,
-    status_id       BIGINT       NOT NULL REFERENCES statuses(id)   ON DELETE RESTRICT,
-    type_forum_id   BIGINT       NOT NULL REFERENCES type_forum(id) ON DELETE RESTRICT,
-    title           VARCHAR(500) NOT NULL,
-    description     TEXT         NOT NULL DEFAULT '',
-    tags            TEXT[]       NOT NULL DEFAULT ARRAY[]::TEXT[],
-    created_at      TIMESTAMPTZ  NOT NULL DEFAULT now()
+    id           BIGSERIAL    PRIMARY KEY,
+    key_id       BIGINT       NOT NULL,
+    sender_id    BIGINT       NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    content      TEXT         NOT NULL,                -- текст вопроса
+    answer       TEXT,                                 -- NULL, пока не ответили
+    answered_at  TIMESTAMPTZ,
+    created_at   TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    CONSTRAINT qa_a_answer_consistent CHECK ((answer IS NULL) = (answered_at IS NULL))
 );
 
-CREATE INDEX IF NOT EXISTS idx_qa_a_key_id        ON qa_a(key_id);
-CREATE INDEX IF NOT EXISTS idx_qa_a_sender_id     ON qa_a(sender_id);
-CREATE INDEX IF NOT EXISTS idx_qa_a_status_id     ON qa_a(status_id);
-CREATE INDEX IF NOT EXISTS idx_qa_a_type_forum_id ON qa_a(type_forum_id);
-CREATE INDEX IF NOT EXISTS idx_qa_a_tags_gin      ON qa_a USING GIN(tags);
-CREATE INDEX IF NOT EXISTS idx_qa_a_created_at    ON qa_a(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_qa_a_key_id          ON qa_a(key_id);
+CREATE INDEX IF NOT EXISTS idx_qa_a_sender_created  ON qa_a(sender_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_qa_a_created_at      ON qa_a(created_at DESC);
+-- очередь super-admin'а: вопросы без ответа
+CREATE INDEX IF NOT EXISTS idx_qa_a_unanswered      ON qa_a(created_at DESC) WHERE answer IS NULL;
+
+-- ---------------------------------------------------------------------
+-- faq — частые вопросы: отвеченный вопрос + его категория.
+-- Попадает сюда только по решению super-admin; после этого публичен.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS faq (
+    id           BIGSERIAL   PRIMARY KEY,
+    question_id  BIGINT      NOT NULL UNIQUE REFERENCES qa_a(id)               ON DELETE CASCADE,
+    category_id  BIGINT      NOT NULL        REFERENCES question_categores(id) ON DELETE RESTRICT,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_faq_category_id ON faq(category_id);
 
 -- ---------------------------------------------------------------------
 -- responders — связка "исполнитель -> клиент"

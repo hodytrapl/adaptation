@@ -11,12 +11,8 @@ INSERT INTO statuses (name) VALUES
     ('new'), ('in_progress'), ('resolved'), ('rejected')
 ON CONFLICT (name) DO NOTHING;
 
-INSERT INTO type_forum (name) VALUES
-    ('review'), ('question'), ('suggestion')
-ON CONFLICT (name) DO NOTHING;
-
-INSERT INTO tags (name) VALUES
-    ('bug'), ('feature'), ('docs'), ('urgent'), ('question')
+INSERT INTO question_categories (name) VALUES
+    ('категория1'), ('категория2')
 ON CONFLICT (name) DO NOTHING;
 
 COMMIT;
