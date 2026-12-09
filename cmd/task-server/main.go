@@ -27,6 +27,7 @@ import (
 	sqlstore "task-manager/internal/sql"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/cors"
 	chiMiddleware "github.com/go-chi/chi/v5/middleware"
 	httpSwagger "github.com/swaggo/http-swagger/v2"
 
@@ -219,6 +220,19 @@ func buildRouter(
 	usersHandler *users.Handler,
 ) http.Handler {
 	r := chi.NewRouter()
+
+	r.Use(cors.Handler(cors.Options{
+        // Точный origin твоего фронта (Live Server)
+        AllowedOrigins: []string{
+            "http://127.0.0.1:5500",
+            "http://localhost:5500",
+        },
+        AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
+        AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type"},
+        ExposedHeaders:   []string{"Location"},
+        AllowCredentials: true,
+        MaxAge:           300, // кэш preflight на 5 минут
+    }))
 
 	// Базовые middleware:
 	// ID запроса -> Логирование ->

@@ -28,8 +28,8 @@ CREATE TABLE IF NOT EXISTS statuses (
     created_at  TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
 
--- question_categores — категории частых вопросов (FAQ)
-CREATE TABLE IF NOT EXISTS question_categores (
+-- question_categories  — категории частых вопросов (FAQ)
+CREATE TABLE IF NOT EXISTS question_categories  (
     id          BIGSERIAL    PRIMARY KEY,
     name        VARCHAR(100) NOT NULL UNIQUE,
     created_at  TIMESTAMPTZ  NOT NULL DEFAULT now()
@@ -137,7 +137,7 @@ CREATE INDEX IF NOT EXISTS idx_qa_a_unanswered      ON qa_a(created_at DESC) WHE
 CREATE TABLE IF NOT EXISTS faq (
     id           BIGSERIAL   PRIMARY KEY,
     question_id  BIGINT      NOT NULL UNIQUE REFERENCES qa_a(id)               ON DELETE CASCADE,
-    category_id  BIGINT      NOT NULL        REFERENCES question_categores(id) ON DELETE RESTRICT,
+    category_id  BIGINT      NOT NULL        REFERENCES question_categories(id) ON DELETE RESTRICT,
     created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 

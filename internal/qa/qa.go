@@ -49,7 +49,7 @@ type AnswerQARequest struct {
 	Answer string `json:"answer" validate:"required,max=10000"`
 }
 
-// Category — категория частых вопросов (таблица question_categores).
+// Category — категория частых вопросов (таблица question_categories).
 type Category struct {
 	ID        int64     `json:"id"`
 	Name      string    `json:"name"`

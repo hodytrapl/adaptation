@@ -184,7 +184,7 @@ func (s *pgStore) questionExists(ctx context.Context, id int64) (bool, error) {
 // ---- категории ----
 
 func (s *pgStore) CreateCategory(ctx context.Context, name string) (*Category, error) {
-	const sqlq = `INSERT INTO question_categores (name) VALUES ($1) RETURNING id, name, created_at`
+	const sqlq = `INSERT INTO question_categories (name) VALUES ($1) RETURNING id, name, created_at`
 	var c Category
 	err := s.db.QueryRowContext(ctx, sqlq, name).Scan(&c.ID, &c.Name, &c.CreatedAt)
 	if pgCode(err) == pgUniqueViolation {
@@ -197,7 +197,7 @@ func (s *pgStore) CreateCategory(ctx context.Context, name string) (*Category, e
 }
 
 func (s *pgStore) UpdateCategory(ctx context.Context, id int64, name string) (*Category, error) {
-	const sqlq = `UPDATE question_categores SET name = $1 WHERE id = $2 RETURNING id, name, created_at`
+	const sqlq = `UPDATE question_categories SET name = $1 WHERE id = $2 RETURNING id, name, created_at`
 	var c Category
 	err := s.db.QueryRowContext(ctx, sqlq, name, id).Scan(&c.ID, &c.Name, &c.CreatedAt)
 	if pgCode(err) == pgUniqueViolation {
@@ -213,7 +213,7 @@ func (s *pgStore) UpdateCategory(ctx context.Context, id int64, name string) (*C
 }
 
 func (s *pgStore) DeleteCategory(ctx context.Context, id int64) error {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM question_categores WHERE id = $1`, id)
+	res, err := s.db.ExecContext(ctx, `DELETE FROM question_categories WHERE id = $1`, id)
 	if pgCode(err) == pgForeignKeyViolation {
 		return ErrCategoryInUse
 	}
@@ -231,7 +231,7 @@ func (s *pgStore) DeleteCategory(ctx context.Context, id int64) error {
 }
 
 func (s *pgStore) ListCategories(ctx context.Context) ([]Category, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, name, created_at FROM question_categores ORDER BY id`)
+	rows, err := s.db.QueryContext(ctx, `SELECT id, name, created_at FROM question_categories ORDER BY id`)
 	if err != nil {
 		return nil, fmt.Errorf("list categories: %w", err)
 	}
