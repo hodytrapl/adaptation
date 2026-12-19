@@ -29,15 +29,72 @@ func NewStore(db *sql.DB) Store {
 	return &pgStore{db: db}
 }
 
-const reviewColumns = `id, key_id, sender_id, title, description, status_id, created_at`
+const reviewColumns = `r.id, r.key_id, r.sender_id, r.title, r.description, r.status_id, r.created_at`
 
-func scanReview(row interface {
-	Scan(dest ...any) error
-}, r *Review) error {
-	return row.Scan(
+const reviewColumnsWithSender = reviewColumns + `, COALESCE(u.name, '') AS sender_name`	
+const reviewColumnsR      = `r.id, r.key_id, r.sender_id, r.title, r.description, r.status_id, r.created_at`
+
+
+// Для RETURNING-запросов (без sender_name).
+func scanReview(row interface{ Scan(...any) error }, r *Review) error {
+	var (
+		assigneeID sql.NullInt64
+		assignedAt sql.NullTime
+	)
+	if err := row.Scan(
 		&r.ID, &r.KeyID, &r.SenderID,
 		&r.Title, &r.Description, &r.StatusID, &r.CreatedAt,
+		&assigneeID, &assignedAt,
+	); err != nil {
+		return err
+	}
+	if assigneeID.Valid {
+		v := assigneeID.Int64
+		r.AssigneeID = &v
+	} else {
+		r.AssigneeID = nil
+	}
+	if assignedAt.Valid {
+		t := assignedAt.Time
+		r.AssignedAt = &t
+	} else {
+		r.AssignedAt = nil
+	}
+	return nil
+}
+
+// Для SELECT с JOIN users (с sender_name).
+func scanReviewWithSender(row interface{ Scan(...any) error }, r *Review) error {
+	var (
+		assigneeID sql.NullInt64
+		assignedAt sql.NullTime
+		senderName sql.NullString
 	)
+	if err := row.Scan(
+		&r.ID, &r.KeyID, &r.SenderID,
+		&r.Title, &r.Description, &r.StatusID, &r.CreatedAt,
+		&assigneeID, &assignedAt, &senderName,
+	); err != nil {
+		return err
+	}
+	if assigneeID.Valid {
+		v := assigneeID.Int64
+		r.AssigneeID = &v
+	} else {
+		r.AssigneeID = nil
+	}
+	if assignedAt.Valid {
+		t := assignedAt.Time
+		r.AssignedAt = &t
+	} else {
+		r.AssignedAt = nil
+	}
+	if senderName.Valid {
+		r.SenderName = senderName.String
+	} else {
+		r.SenderName = ""
+	}
+	return nil
 }
 
 func (s *pgStore) Create(ctx context.Context, r *Review) (*Review, error) {
@@ -57,9 +114,14 @@ func (s *pgStore) Create(ctx context.Context, r *Review) (*Review, error) {
 }
 
 func (s *pgStore) GetByID(ctx context.Context, id int64) (*Review, error) {
-	const q = `SELECT ` + reviewColumns + ` FROM reviews WHERE id = $1`
+	const q = `
+        SELECT ` + reviewColumnsWithSender + `
+        FROM reviews r
+        LEFT JOIN users u ON u.id = r.sender_id
+        WHERE r.id = $1
+    `
 	var r Review
-	err := scanReview(s.db.QueryRowContext(ctx, q, id), &r)
+	err := scanReviewWithSender(s.db.QueryRowContext(ctx, q, id), &r)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -82,10 +144,10 @@ func (s *pgStore) List(ctx context.Context, f ListFilter) ([]Review, int, error)
 	}
 
 	if f.StatusID > 0 {
-		add("status_id = $%d", f.StatusID)
+		add("r.status_id = $%d", f.StatusID)
 	}
 	if f.SenderID > 0 {
-		add("sender_id = $%d", f.SenderID)
+		add("r.sender_id = $%d", f.SenderID)
 	}
 
 	where := ""
@@ -93,9 +155,8 @@ func (s *pgStore) List(ctx context.Context, f ListFilter) ([]Review, int, error)
 		where = "WHERE " + strings.Join(conds, " AND ")
 	}
 
-	// total — для пагинации на фронте (чтобы не дёргать два раза)
 	var total int
-	countQ := "SELECT count(*) FROM reviews " + where
+	countQ := "SELECT count(*) FROM reviews r " + where
 	if err := s.db.QueryRowContext(ctx, countQ, args...).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("count reviews: %w", err)
 	}
@@ -110,11 +171,13 @@ func (s *pgStore) List(ctx context.Context, f ListFilter) ([]Review, int, error)
 	}
 
 	dataQ := fmt.Sprintf(`
-		SELECT `+reviewColumns+`
-		FROM reviews %s
-		ORDER BY created_at DESC, id DESC
-		LIMIT $%d OFFSET $%d
-	`, where, argIdx, argIdx+1)
+        SELECT `+reviewColumnsWithSender+`
+        FROM reviews r
+        LEFT JOIN users u ON u.id = r.sender_id
+        %s
+        ORDER BY r.created_at DESC, r.id DESC
+        LIMIT $%d OFFSET $%d
+    `, where, argIdx, argIdx+1)
 	args = append(args, limit, offset)
 
 	rows, err := s.db.QueryContext(ctx, dataQ, args...)
@@ -126,7 +189,7 @@ func (s *pgStore) List(ctx context.Context, f ListFilter) ([]Review, int, error)
 	var out []Review
 	for rows.Next() {
 		var r Review
-		if err := scanReview(rows, &r); err != nil {
+		if err := scanReviewWithSender(rows, &r); err != nil {
 			return nil, 0, fmt.Errorf("scan review: %w", err)
 		}
 		out = append(out, r)
@@ -196,11 +259,12 @@ func (s *pgStore) Delete(ctx context.Context, id int64) error {
 func (s *pgStore) FindStale(ctx context.Context, threshold time.Duration) ([]Review, error) {
 	cutoff := time.Now().Add(-threshold)
 	const q = `
-		SELECT ` + reviewColumns + `
-		FROM reviews
-		WHERE status_id = $1 AND created_at < $2
-		ORDER BY created_at ASC
-	`
+        SELECT ` + reviewColumnsWithSender + `
+        FROM reviews r
+        LEFT JOIN users u ON u.id = r.sender_id
+        WHERE r.status_id = $1 AND r.created_at < $2
+        ORDER BY r.created_at ASC
+    `
 	rows, err := s.db.QueryContext(ctx, q, StatusNew, cutoff)
 	if err != nil {
 		return nil, fmt.Errorf("find stale: %w", err)
@@ -209,11 +273,54 @@ func (s *pgStore) FindStale(ctx context.Context, threshold time.Duration) ([]Rev
 
 	var out []Review
 	for rows.Next() {
-		var r Review
-		if err := scanReview(rows, &r); err != nil {
-			return nil, fmt.Errorf("scan stale: %w", err)
-		}
-		out = append(out, r)
-	}
+        var r Review
+        if err := scanReviewWithSender(rows, &r); err != nil {
+            return nil, fmt.Errorf("scan stale: %w", err)
+        }
+        out = append(out, r)
+    }
 	return out, rows.Err()
+}
+
+func (s *pgStore) GetUserForAssign(ctx context.Context, userID int64) (*UserForAssign, error) {
+	const q = `
+        SELECT u.id, u.name, r.name
+        FROM users u
+        JOIN roles r ON r.id = u.role_id
+        WHERE u.id = $1
+    `
+	var u UserForAssign
+	err := s.db.QueryRowContext(ctx, q, userID).Scan(&u.ID, &u.Name, &u.Role)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get user for assign: %w", err)
+	}
+	return &u, nil
+}
+
+func (s *pgStore) Assign(ctx context.Context, reviewID, moderatorID int64) (*Review, error) {
+	// CAS: WHERE id = $1 AND status_id = StatusNew.
+	// Если кто-то параллельно перевёл отзыв — RowsAffected = 0 → ErrInvalidStatusChange.
+	const q = `
+        UPDATE reviews
+        SET status_id   = $1,
+            assignee_id = $2,
+            assigned_at = now()
+        WHERE id = $3 AND status_id = $4
+        RETURNING ` + reviewColumns
+	var out Review
+	err := scanReview(s.db.QueryRowContext(ctx, q,
+		StatusInProgress, moderatorID, reviewID, StatusNew,
+	), &out)
+	if errors.Is(err, sql.ErrNoRows) {
+		// Либо отзыва нет, либо он не в статусе New.
+		// Уточним — но в целях «не давать оракул» можно вернуть 409 в обоих случаях.
+		return nil, ErrInvalidStatusChange
+	}
+	if err != nil {
+		return nil, fmt.Errorf("assign review: %w", err)
+	}
+	return &out, nil
 }

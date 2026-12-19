@@ -15,7 +15,8 @@ import (
 
 	"task-manager/internal/auth"
 	"task-manager/internal/config"
-	"task-manager/internal/events"
+
+	// "task-manager/internal/events"
 	"task-manager/internal/middleware"
 	"task-manager/internal/notify"
 	"task-manager/internal/qa"
@@ -27,8 +28,8 @@ import (
 	sqlstore "task-manager/internal/sql"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/cors"
 	chiMiddleware "github.com/go-chi/chi/v5/middleware"
+	"github.com/go-chi/cors"
 	httpSwagger "github.com/swaggo/http-swagger/v2"
 
 	docs "task-manager/docs"
@@ -119,9 +120,9 @@ func main() {
 	go reviewsSvc.RunStaleWatcher(appCtx, time.Hour, 5*24*time.Hour)
 
 	//events
-	eventsStore := events.NewStore(db)
-	eventsSvc := events.NewService(eventsStore)
-	eventsHandler := events.NewHandler(eventsSvc, authSvc)
+	// eventsStore := events.NewStore(db)
+	// eventsSvc := events.NewService(eventsStore)
+	// eventsHandler := events.NewHandler(eventsSvc, authSvc)
 
 	//rooms
 	roomsStore := rooms.NewStore(db)
@@ -145,7 +146,7 @@ func main() {
 
 	r := buildRouter(
 		authHandler, authSvc,
-		reviewsHandler, eventsHandler,
+		reviewsHandler, //eventsHandler,
 		roomsHandler, teachersHandler,
 		qaHandler, notifyHandler,
 		usersHandler,
@@ -212,7 +213,7 @@ func buildRouter(
 	authHandler *auth.Handler,
 	authSvc *auth.Service,
 	reviewsHandler *reviews.Handler,
-	eventsHandler *events.Handler,
+	//eventsHandler *events.Handler,
 	roomsHandler *rooms.Handler,
 	teachersHandler *teachers.Handler,
 	qaHandler *qa.Handler,
@@ -222,17 +223,16 @@ func buildRouter(
 	r := chi.NewRouter()
 
 	r.Use(cors.Handler(cors.Options{
-        // Точный origin твоего фронта (Live Server)
-        AllowedOrigins: []string{
-            "http://127.0.0.1:5500",
-            "http://localhost:5500",
-        },
-        AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
-        AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type"},
-        ExposedHeaders:   []string{"Location"},
-        AllowCredentials: true,
-        MaxAge:           300, // кэш preflight на 5 минут
-    }))
+		AllowedOrigins: []string{
+			"http://127.0.0.1:5500",
+			"http://localhost:5500",
+		},
+		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
+		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type"},
+		ExposedHeaders:   []string{"Location"},
+		AllowCredentials: true,
+		MaxAge:           300, // кэш preflight на 5 минут
+	}))
 
 	// Базовые middleware:
 	// ID запроса -> Логирование ->
@@ -241,7 +241,7 @@ func buildRouter(
 	r.Use(middleware.RequestIDMiddleware)
 	r.Use(middleware.LoggingMiddleware)
 	r.Use(chiMiddleware.Recoverer)
-	r.Use(middleware.RequestTimeoutMiddleware(10 * time.Second))
+	r.Use(middleware.RequestTimeoutMiddleware(60 * time.Second))
 	r.Use(middleware.BodyLimitMiddleware(2 << 20))
 
 	r.Get("/swagger/openapi.yaml", func(w http.ResponseWriter, req *http.Request) {
@@ -256,7 +256,7 @@ func buildRouter(
 
 	r.Mount("/api/v1/reviews", reviewsHandler.Router())
 
-	r.Mount("/api/v1/events", eventsHandler.Router())
+	// r.Mount("/api/v1/events", eventsHandler.Router())
 
 	r.Mount("/api/v1/rooms", roomsHandler.Router())
 

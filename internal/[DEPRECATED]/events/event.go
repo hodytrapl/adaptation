@@ -3,11 +3,6 @@ package events
 
 import "time"
 
-// Event — доменная модель. Один-в-один с таблицей events.
-//
-// DurationSeconds — секунды. В БД колонка INTERVAL, но наружу и в Go
-// «сколько длится» удобнее числом секунд: не нужен pgtype.Interval,
-// не нужен custom JSON-marshal, легко тестируется.
 type Event struct {
 	ID              int64     `json:"id"`
 	Title           string    `json:"title"`

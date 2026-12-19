@@ -1,0 +1,239 @@
+# Контекст проекта
+
+Ты работаешь над админ-панелью учебного заведения (колледж). Проект — часть
+монолита «Project Navigation v4.6», в котором одновременно живут:
+  - основной сайт (публичный),
+  - backend API (Go),
+  - админ-панель (Vanilla JS SPA).
+
+Путь админки:  Project Navigation v4.6/admin-panel/
+Путь бэкенда:  hodytrapl-adaptation/  (Go, chi, PostgreSQL, JWT)
+
+Дедлайн проекта — воскресенье. Сейчас в работе только модуль «Отзывы
+и предложения». Другие модули (events, rooms, teachers, qa, users,
+notifications) в UI не тронуты, но API у них есть.
+
+# Стек и ограничения
+
+Frontend:
+  - Чистый HTML5 + CSS3 + Vanilla JS. Без фреймворков, без сборщиков.
+  - Классические <script> без type="module" (нужно для file://).
+  - SPA-роутинг через query-параметр: index.html?route=reviews
+  - CSS-переменные в :root, красно-белая палитра (#C8102E акцент).
+  - Адаптив: mobile-first, брейкпоинт 768px, aside → drawer.
+
+Backend (уже есть, не в нашей зоне):
+  - Go 1.27, chi v5, database/sql + pgx, golang-migrate, JWT.
+  - PostgreSQL.
+  - JWT access (15 мин) + opaque refresh (30 дней), refresh rotation.
+  - Middleware: AuthMiddleware, RequireScope, RequireRole.
+  - CORS разрешает только http://localhost:5500 и http://127.0.0.1:5500.
+  - API base: http://localhost:8080/api/v1
+
+# Структура админки
+
+admin-panel/
+  login.html
+  index.html
+  styles/
+    base.css         — переменные, ресеты, типографика
+    layout.css       — grid header/aside/main/footer, профиль, колокол
+    components.css   — кнопки, бейджи, модалка, тосты, поля
+    auth.css         — стили страницы логина
+    reviews.css      — раздел «Отзывы», пагинация, bulk-бар, overdue
+  scripts/
+    api/
+      config.js        — window.APP_CONFIG = { API_BASE, REQUEST_TIMEOUT_MS }
+      http.js          — fetch-обёртка: Bearer, refresh по 401, AbortController
+      auth.api.js      — login/logout/me (2 шага: POST /auth/login → GET /auth/me)
+      reviews.api.js   — list/get/assign/approve/reject + overdue
+      users.cache.js   — кэш пользователей (sender_name, список модераторов)
+    core/
+      auth.js          — AuthStore (localStorage), Auth (обёртка)
+      rbac.js          — hasScope (1-в-1 с Go), canAssign/canApprove/canReject
+      router.js        — SPA-роутер dashboard/reviews + forbidden
+    ui/
+      toast.js         — тосты (success/error/warn/info)
+      layout.js        — header/aside/footer, колокол, профиль
+      reviews.ui.js    — список, фильтры, модалки, массовые действия
+      dashboard.ui.js  — стартовая заглушка
+    app.js             — инициализация + DOMContentLoaded
+
+Порядок подключения скриптов в index.html ВАЖЕН (классические <script>
+исполняются в порядке объявления):
+  config → auth → http → auth.api → users.cache → reviews.api →
+  rbac → router → toast → layout → reviews.ui → dashboard.ui → app
+
+# Ролевая модель (RBAC)
+
+Три категории ролей в админке:
+  - super-admin  — scopes: ["*:*"]  (может всё)
+  - admin        — scopes: ["feedback:admin", "map:admin",
+                            "teachers:admin", "events:admin", "users:admin"]
+  - moderator    — scopes: ["feedback:read", "feedback:write",
+                            "map:read", "map:write", ...]
+  - client/teacher — в админку не входят. teacher блокируется при логине.
+
+Правило HasScope (идентично внутреннему Go-коду internal/authz/authz.go):
+  - "*:*" покрывает всё.
+  - "module:admin" покрывает "module:read" и "module:write".
+  - "module:read" / "module:write" — только сами себя.
+  - Проверка идёт по строке "module:action", НЕ по имени роли.
+
+Доступ к разделу «Отзывы» — по scope "feedback:read".
+Пункт меню скрывается, если scope нет.
+Прямой заход на ?route=reviews без scope → экран «Нет доступа».
+Без сессии → редирект на login.html.
+
+# Статусы отзывов и state machine
+
+Числовые ID (совпадают с сидом на бэке):
+  1 = New         → «Новое»         (красный бейдж)
+  2 = InProgress  → «В работе»      (жёлтый бейдж)
+  3 = Resolved    → «Одобрено»      (зелёный бейдж)
+  4 = Rejected    → «Отклонено»     (серый бейдж)
+
+Переходы (StatusTransitions):
+  New        → InProgress | Rejected
+  InProgress → Resolved   | Rejected
+  Resolved   → (терминальный)
+  Rejected   → (терминальный)
+
+Семантика переходов (бизнес-правила ТЗ заказчика):
+  - New → InProgress  = «Одобрить и назначить». ТОЛЬКО admin/super-admin
+                        (scope feedback:admin). Обязательно с выбором
+                        модератора. Нельзя «одобрить», не назначив.
+  - New → Rejected    = только admin/super-admin.
+  - InProgress → Resolved = назначенный модератор ИЛИ super-admin (*:*).
+  - InProgress → Rejected = назначенный модератор ИЛИ super-admin (*:*).
+  - Автоперехода New → Resolved НЕТ (было в первой итерации — убрали по ТЗ).
+  - Переназначение запрещено.
+  - Причина отклонения не запрашивается.
+
+Модератор видит ТОЛЬКО свои отзывы (filter по assignee_id на фронте,
+потому что серверный фильтр по assignee_id отсутствует).
+
+# Ключевые механики фронта
+
+1. Авторизация (scripts/api/auth.api.js):
+   POST /auth/login → {access_token, refresh_token}
+   POST /auth/me    → {id, login, name, role, scopes}  (нужен Bearer)
+   Сессия хранится в localStorage под ключом "pn_admin_session".
+   Если me.role === 'teacher' → logout + ошибка.
+
+2. HTTP (scripts/api/http.js):
+   Все запросы через window.Http.{get,post,patch,del}.
+   - AbortController на 15-секундный таймаут.
+   - 401 → tryRefresh() → повтор исходного запроса (один ретрай).
+   - Провал refresh → clear + редирект на login.html.
+   - 204 → null.
+   - Ошибки: err.status, err.data.
+
+3. RBAC (scripts/core/rbac.js):
+   hasScope(scopes, want)   — точная копия Go-логики.
+   canAssign(r, u)          — r.status_id===1 && hasScope('feedback:admin')
+   canApprove(r, u)         — r.status_id===2 && (assignee===u.id || *:*)
+   canReject(r, u)          — feedback:write + ветвление по статусу
+   UI вызывает хелперы, а не сырой hasScope.
+
+4. Роутер (scripts/core/router.js):
+   Router.navigate('dashboard' | 'reviews')
+   Проверяет scope, активирует view, дёргает UI.render().
+   ?route=reviews — можно скинуть ссылку, откроется нужный раздел.
+
+5. Назначение модератора (scripts/api/reviews.api.js):
+   ВАЖНО: backend НЕ хранит assignee_id/assignee_name/assigned_at.
+   Поэтому assign() делает:
+     1) POST /reviews/{id}/status {status_id: 2}  — реальный переход
+     2) localStorage["pn_review_assignments"][id] = {assignee_id,
+        assignee_name, assigned_at}
+   enrich() накладывает эти поля поверх ответа сервера.
+   Следствие: если открыть панель с другого браузера — назначения
+   НЕ видны. Модератор не увидит «свои» отзывы.
+   Это сознательный компромисс до появления полей на бэке.
+
+6. Колокольчик (scripts/ui/layout.js → refreshBell):
+   Асинхронный. Ветвление по роли:
+   - admin/super-admin: getOverdue() — New старше 5 дней от created_at.
+   - moderator: getOverdueForModerator(uid) — его InProgress,
+     assigned_at старше 5 дней.
+   NB: бэкендовый RunStaleWatcher сам переводит New → InProgress через
+   5 дней, поэтому у админа колокол почти всегда пуст (страховка).
+
+7. Список модераторов (scripts/api/users.cache.js):
+   GET /api/v1/users?limit=1000 — форма ответа не задокументирована,
+   парсим защитно (items/users/массив; role — строка или объект).
+   Если эндпоинт недоступен — getModerators() вернёт [] → кнопка
+   «Одобрить и назначить» покажет тост «Нет доступных модераторов».
+
+8. Модалки — один #modal-root, перезапись innerHTML.
+   Три модалки: детали отзыва, назначение модератора, просроченные.
+   Закрытие: клик по backdrop, крестик, Esc (в app.js).
+
+9. Массовые действия:
+   - Ctrl/Cmd+клик по карточке = мультивыбор (подсветка).
+   - Кнопка «Выбрать все на странице».
+   - Bulk-бар: «Одобрить и назначить» (только admin),
+     «Отклонить выбранные», «Снять выделение».
+   - assignBulk/rejectBulk идут последовательным циклом (не Promise.all).
+   - При смене страницы state.selected чистится от невидимых ID.
+
+10. Пагинация по 10. Сервер отдаёт {items, total, limit, offset}.
+    При фильтре по assigneeId (модератор) тянем limit=1000 и режем
+    на фронте (сервер по assignee_id не умеет).
+
+# Backend API (что реально есть)
+
+POST   /api/v1/auth/login     {login, password} → {access_token,
+                               refresh_token, token_type, expires_in}
+POST   /api/v1/auth/refresh   {refresh_token}   → TokenPair
+POST   /api/v1/auth/logout    {refresh_token}   → 204
+GET    /api/v1/auth/me        Bearer            → {id, login, name,
+                               role, scopes}
+
+GET    /api/v1/reviews?status_id=&sender_id=&limit=&offset=
+                              публичный, ListResponse {items, total,
+                              limit, offset}. Поля отзыва: id, key_id,
+                              sender_id, title, description, status_id,
+                              created_at. (нет assignee, нет sender_name)
+GET    /api/v1/reviews/{id}   Bearer, feedback:write
+POST   /api/v1/reviews        публичный (создание отзыва клиентом)
+PATCH  /api/v1/reviews/{id}   Bearer, feedback:write  (НЕ в CORS!)
+DELETE /api/v1/reviews/{id}   Bearer, feedback:write
+POST   /api/v1/reviews/{id}/status  Bearer, feedback:write
+                               {status_id} → Review
+GET    /api/v1/users?limit=   Bearer, users:admin — форма не
+                               задокументирована
+
+# Известные ограничения (важно понимать)
+
+1. assignee_id/assigned_at на бэке НЕТ — оверлей в localStorage.
+2. sender_name на бэке НЕТ — резолв через UsersCache (/users).
+3. RunStaleWatcher на бэке переводит New → InProgress через 5 дней
+   сам, что противоречит ТЗ («напоминать, а не переводить»).
+4. ChangeStatus на бэке НЕ проверяет claims — модератор через curl
+   может одобрить чужой InProgress. Защита сейчас только на фронте.
+5. PATCH не в AllowedMethods CORS — редактирование сломается.
+6. Поиск в header — disabled-заглушка. Бэкенд не умеет искать по
+   title/description.
+7. Профиль пользователя — не реализован (только меню с «Выйти»).
+8. Дашборд — заглушка. Метрик нет.
+9. WhatsApp-уведомления о просрочке — зона бэкенда (notify/), во
+   фронте их нет и не будет.
+
+# Правила поведения при работе со мной
+
+- Не пиши код, пока я явно не скажу «Приступай / Одобряю».
+- Сначала перескажи, как понял задачу, потом задай уточняющие вопросы.
+- Код — отдельными файлами, с указанием пути.
+- При изменении существующего файла — пиши «переписан» / «обновлён»
+  и указывай, что именно изменилось.
+- Не выдумывай эндпоинты и поля, которых нет на бэке. Если чего-то
+  не хватает — скажи и предложи обходной путь или патч бэкенда.
+- Придерживайся структуры: api/* — сеть, core/* — логика без DOM,
+  ui/* — DOM, app.js — инициализация.
+- Соблюдай стиль: snake_case в JSON (как на бэке), camelCase в JS,
+  CSS-классы BEM-подобные (block__element--modifier).
+- Комментарии в коде — по-русски, коротко, только по делу.
+- Не добавляй фреймворков, сборщиков, npm-пакетов.
+- Придерживайся красно-белой палитры и адаптива ≤768px.

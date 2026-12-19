@@ -42,13 +42,16 @@ func CanTransition(from, to int64) bool {
 
 // Review — доменная модель. Один-в-один с таблицей reviews.
 type Review struct {
-	ID          int64     `json:"id"`
-	KeyID       int64     `json:"key_id"`
-	SenderID    int64     `json:"sender_id"`
-	Title       string    `json:"title"`
-	Description string    `json:"description"`
-	StatusID    int64     `json:"status_id"`
-	CreatedAt   time.Time `json:"created_at"`
+	ID          int64      `json:"id"`
+	KeyID       int64      `json:"key_id"`
+	SenderID    int64      `json:"sender_id"`
+	SenderName  string     `json:"sender_name"`
+	Title       string     `json:"title"`
+	Description string     `json:"description"`
+	StatusID    int64      `json:"status_id"`
+	CreatedAt   time.Time  `json:"created_at"`
+	AssigneeID  *int64     `json:"assignee_id,omitempty"`
+	AssignedAt  *time.Time `json:"assigned_at,omitempty"`
 }
 
 // CreateReviewRequest — DTO для POST /api/v1/reviews.
@@ -89,4 +92,8 @@ type ListResponse struct {
 	Total  int      `json:"total"`
 	Limit  int      `json:"limit"`
 	Offset int      `json:"offset"`
+}
+
+type AssignReviewRequest struct {
+	ModeratorID int64 `json:"moderator_id" validate:"required,min=1"`
 }
