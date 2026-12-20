@@ -227,11 +227,11 @@ func buildRouter(
 			"http://127.0.0.1:5500",
 			"http://localhost:5500",
 		},
-		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
+		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type"},
 		ExposedHeaders:   []string{"Location"},
 		AllowCredentials: true,
-		MaxAge:           300, // кэш preflight на 5 минут
+		MaxAge:           300,
 	}))
 
 	// Базовые middleware:

@@ -9,16 +9,6 @@ import (
 	"time"
 )
 
-// ErrNotFound — единая ошибка "запись не найдена".
-// Сервис и handler маппят её в 404. Раньше в tasks было (Task{}, false, nil) —
-// с БД чище вернуть ошибку, чем два возвращаемых значения-«флага».
-var ErrNotFound = errors.New("reviews: not found")
-
-// Store реализует интерфейс Store из service.go поверх *sql.DB.
-//
-// Почему отдельный тип, а не методы на *sql.DB — чтобы было куда класть
-// вспомогательные вещи (например, prepared statements) и чтобы не течь
-// *sql.DB в бизнес-логику.
 type pgStore struct {
 	db *sql.DB
 }
@@ -29,25 +19,28 @@ func NewStore(db *sql.DB) Store {
 	return &pgStore{db: db}
 }
 
-const reviewColumns = `r.id, r.key_id, r.sender_id, r.title, r.description, r.status_id, r.created_at`
-
-const reviewColumnsWithSender = reviewColumns + `, COALESCE(u.name, '') AS sender_name`	
-const reviewColumnsR      = `r.id, r.key_id, r.sender_id, r.title, r.description, r.status_id, r.created_at`
-
+const reviewColumnsRaw = `id, key_id, sender_id, title, description, status_id, created_at, assignee_id, assigned_at, resolved_at, resolved_by`
+const reviewColumnsR = `r.id, r.key_id, r.sender_id, r.title, r.description, r.status_id, r.created_at, r.assignee_id, r.assigned_at, r.resolved_at, r.resolved_by`
+const reviewColumnsWithSender = reviewColumnsR + `, COALESCE(u.name, '') AS sender_name`
 
 // Для RETURNING-запросов (без sender_name).
 func scanReview(row interface{ Scan(...any) error }, r *Review) error {
 	var (
 		assigneeID sql.NullInt64
 		assignedAt sql.NullTime
+		resolvedAt sql.NullTime
+		resolvedBy sql.NullInt64
 	)
+
 	if err := row.Scan(
 		&r.ID, &r.KeyID, &r.SenderID,
 		&r.Title, &r.Description, &r.StatusID, &r.CreatedAt,
 		&assigneeID, &assignedAt,
+		&resolvedAt, &resolvedBy,
 	); err != nil {
 		return err
 	}
+
 	if assigneeID.Valid {
 		v := assigneeID.Int64
 		r.AssigneeID = &v
@@ -59,24 +52,41 @@ func scanReview(row interface{ Scan(...any) error }, r *Review) error {
 		r.AssignedAt = &t
 	} else {
 		r.AssignedAt = nil
+	}
+	if resolvedAt.Valid {
+		t := resolvedAt.Time
+		r.ResolvedAt = &t
+	} else {
+		r.ResolvedAt = nil
+	}
+	if resolvedBy.Valid {
+		v := resolvedBy.Int64
+		r.ResolvedBy = &v
+	} else {
+		r.ResolvedBy = nil
 	}
 	return nil
 }
 
-// Для SELECT с JOIN users (с sender_name).
 func scanReviewWithSender(row interface{ Scan(...any) error }, r *Review) error {
 	var (
 		assigneeID sql.NullInt64
 		assignedAt sql.NullTime
+		resolvedAt sql.NullTime
+		resolvedBy sql.NullInt64
 		senderName sql.NullString
 	)
+
 	if err := row.Scan(
 		&r.ID, &r.KeyID, &r.SenderID,
 		&r.Title, &r.Description, &r.StatusID, &r.CreatedAt,
-		&assigneeID, &assignedAt, &senderName,
+		&assigneeID, &assignedAt,
+		&resolvedAt, &resolvedBy,
+		&senderName,
 	); err != nil {
 		return err
 	}
+
 	if assigneeID.Valid {
 		v := assigneeID.Int64
 		r.AssigneeID = &v
@@ -88,6 +98,18 @@ func scanReviewWithSender(row interface{ Scan(...any) error }, r *Review) error 
 		r.AssignedAt = &t
 	} else {
 		r.AssignedAt = nil
+	}
+	if resolvedAt.Valid {
+		t := resolvedAt.Time
+		r.ResolvedAt = &t
+	} else {
+		r.ResolvedAt = nil
+	}
+	if resolvedBy.Valid {
+		v := resolvedBy.Int64
+		r.ResolvedBy = &v
+	} else {
+		r.ResolvedBy = nil
 	}
 	if senderName.Valid {
 		r.SenderName = senderName.String
@@ -101,7 +123,7 @@ func (s *pgStore) Create(ctx context.Context, r *Review) (*Review, error) {
 	const q = `
 		INSERT INTO reviews (key_id, sender_id, title, description, status_id)
 		VALUES ($1, $2, $3, $4, $5)
-		RETURNING ` + reviewColumns
+		RETURNING ` + reviewColumnsRaw
 
 	out := *r
 	err := scanReview(s.db.QueryRowContext(ctx, q,
@@ -205,7 +227,7 @@ func (s *pgStore) Update(ctx context.Context, r *Review) (*Review, error) {
 		UPDATE reviews
 		SET title = $1, description = $2
 		WHERE id = $3
-		RETURNING ` + reviewColumns
+		RETURNING ` + reviewColumnsRaw
 
 	out := *r
 	err := scanReview(s.db.QueryRowContext(ctx, q,
@@ -220,15 +242,30 @@ func (s *pgStore) Update(ctx context.Context, r *Review) (*Review, error) {
 	return &out, nil
 }
 
-func (s *pgStore) UpdateStatus(ctx context.Context, id, statusID int64) (*Review, error) {
+func (s *pgStore) UpdateStatus(ctx context.Context, id, expectedStatusID, newStatusID int64, actorID int64) (*Review, error) {
 	const q = `
-		UPDATE reviews SET status_id = $1 WHERE id = $2
-		RETURNING ` + reviewColumns
+        UPDATE reviews
+        SET status_id   = $1,
+            resolved_at = CASE WHEN $1 IN ($4, $5) THEN now() ELSE resolved_at END,
+            resolved_by = CASE WHEN $1 IN ($4, $5) THEN $6   ELSE resolved_by END
+        WHERE id = $2 AND status_id = $3
+        RETURNING ` + reviewColumnsRaw
 
 	var out Review
-	err := scanReview(s.db.QueryRowContext(ctx, q, statusID, id), &out)
+	err := scanReview(s.db.QueryRowContext(ctx, q,
+		newStatusID,      // $1
+		id,               // $2
+		expectedStatusID, // $3
+		StatusResolved,   // $4
+		StatusRejected,   // $5
+		actorID,          // $6
+	), &out)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrNotFound
+		// Различаем not_found vs concurrent modification.
+		if _, gerr := s.GetByID(ctx, id); errors.Is(gerr, ErrNotFound) {
+			return nil, ErrNotFound
+		}
+		return nil, ErrConcurrentModification
 	}
 	if err != nil {
 		return nil, fmt.Errorf("update status: %w", err)
@@ -262,7 +299,9 @@ func (s *pgStore) FindStale(ctx context.Context, threshold time.Duration) ([]Rev
         SELECT ` + reviewColumnsWithSender + `
         FROM reviews r
         LEFT JOIN users u ON u.id = r.sender_id
-        WHERE r.status_id = $1 AND r.created_at < $2
+        WHERE r.status_id = $1
+          AND r.created_at < $2
+          AND r.notified_at IS NULL
         ORDER BY r.created_at ASC
     `
 	rows, err := s.db.QueryContext(ctx, q, StatusNew, cutoff)
@@ -273,12 +312,12 @@ func (s *pgStore) FindStale(ctx context.Context, threshold time.Duration) ([]Rev
 
 	var out []Review
 	for rows.Next() {
-        var r Review
-        if err := scanReviewWithSender(rows, &r); err != nil {
-            return nil, fmt.Errorf("scan stale: %w", err)
-        }
-        out = append(out, r)
-    }
+		var r Review
+		if err := scanReviewWithSender(rows, &r); err != nil {
+			return nil, fmt.Errorf("scan stale: %w", err)
+		}
+		out = append(out, r)
+	}
 	return out, rows.Err()
 }
 
@@ -307,9 +346,10 @@ func (s *pgStore) Assign(ctx context.Context, reviewID, moderatorID int64) (*Rev
         UPDATE reviews
         SET status_id   = $1,
             assignee_id = $2,
-            assigned_at = now()
+            assigned_at = now(),
+            notified_at = NULL
         WHERE id = $3 AND status_id = $4
-        RETURNING ` + reviewColumns
+        RETURNING ` + reviewColumnsRaw
 	var out Review
 	err := scanReview(s.db.QueryRowContext(ctx, q,
 		StatusInProgress, moderatorID, reviewID, StatusNew,
@@ -323,4 +363,47 @@ func (s *pgStore) Assign(ctx context.Context, reviewID, moderatorID int64) (*Rev
 		return nil, fmt.Errorf("assign review: %w", err)
 	}
 	return &out, nil
+}
+
+func (s *pgStore) ListModerators(ctx context.Context) ([]ModeratorDTO, error) {
+	const q = `
+        SELECT u.id, COALESCE(u.name, u.login, '') AS name
+        FROM users u
+        JOIN roles r ON r.id = u.role_id
+        WHERE r.name = 'moderator'
+        ORDER BY u.name ASC, u.id ASC
+    `
+	rows, err := s.db.QueryContext(ctx, q)
+	if err != nil {
+		return nil, fmt.Errorf("list moderators: %w", err)
+	}
+	defer rows.Close()
+
+	var out []ModeratorDTO
+	for rows.Next() {
+		var m ModeratorDTO
+		if err := rows.Scan(&m.ID, &m.Name); err != nil {
+			return nil, fmt.Errorf("scan moderator: %w", err)
+		}
+		out = append(out, m)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("rows: %w", err)
+	}
+	return out, nil
+}
+func (s *pgStore) MarkNotified(ctx context.Context, id int64) error {
+	const q = `UPDATE reviews SET notified_at = now() WHERE id = $1 AND notified_at IS NULL`
+	res, err := s.db.ExecContext(ctx, q, id)
+	if err != nil {
+		return fmt.Errorf("mark notified: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return nil
+	}
+	return nil
 }

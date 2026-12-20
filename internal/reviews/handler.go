@@ -59,6 +59,7 @@ func (h *Handler) Router() http.Handler {
 	r.Group(func(r chi.Router) {
 		r.Use(appMiddleware.AuthMiddleware(h.authVerifier))
 		r.Use(appMiddleware.RequireScope("feedback:admin"))
+		r.Get("/moderators", h.listModerators)
 		r.Post("/{id}/assign", h.assign)
 	})
 
@@ -316,8 +317,10 @@ func (h *Handler) changeStatus(w http.ResponseWriter, r *http.Request) {
 		if h.handleServiceError(w, r, err) {
 			return
 		}
-		log.Printf("request_id=%s change status error: %v", appMiddleware.GetRequestID(ctx), err)
-		appMiddleware.WriteError(w, r, http.StatusInternalServerError, "internal", "Failed to change status", nil)
+		log.Printf("request_id=%s change status error: %v",
+			appMiddleware.GetRequestID(ctx), err)
+		appMiddleware.WriteError(w, r, http.StatusInternalServerError, "internal",
+			"Failed to change status", nil)
 		return
 	}
 	_ = json.NewEncoder(w).Encode(updated)
@@ -362,6 +365,9 @@ func (h *Handler) assign(w http.ResponseWriter, r *http.Request) {
 
 	updated, err := h.svc.Assign(ctx, id, req.ModeratorID, claims.UserID)
 	if err != nil {
+		if h.handleServiceError(w, r, err) {
+			return
+		}
 		if errors.Is(err, ErrInvalidStatusChange) {
 			appMiddleware.WriteError(w, r, http.StatusConflict, "invalid_transition",
 				"Review must be in status New", nil)
@@ -386,6 +392,33 @@ func (h *Handler) assign(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(updated)
 }
 
+// ListModerators godoc
+// @Summary      Список модераторов
+// @Description  Возвращает пользователей с ролью moderator для селекта назначения.
+// @Tags         reviews
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200  {array}   reviews.ModeratorDTO
+// @Failure      401  {object}  middleware.ErrorResponse
+// @Failure      403  {object}  middleware.ErrorResponse
+// @Failure      500  {object}  middleware.ErrorResponse
+// @Router       /reviews/moderators [get]
+func (h *Handler) listModerators(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	mods, err := h.svc.ListModerators(ctx)
+	if err != nil {
+		log.Printf("request_id=%s list moderators error: %v",
+			appMiddleware.GetRequestID(ctx), err)
+		appMiddleware.WriteError(w, r, http.StatusInternalServerError, "internal",
+			"Failed to list moderators", nil)
+		return
+	}
+	if mods == nil {
+		mods = []ModeratorDTO{}
+	}
+	_ = json.NewEncoder(w).Encode(mods)
+}
+
 // ---- helpers ----
 
 func (h *Handler) parseID(w http.ResponseWriter, r *http.Request) (int64, bool) {
@@ -404,6 +437,21 @@ func (h *Handler) parseID(w http.ResponseWriter, r *http.Request) (int64, bool) 
 func (h *Handler) handleServiceError(w http.ResponseWriter, r *http.Request, err error) bool {
 	if errors.Is(err, ErrNotFound) {
 		appMiddleware.WriteError(w, r, http.StatusNotFound, "not_found", "Review not found", nil)
+		return true
+	}
+	if errors.Is(err, ErrForbidden) {
+		appMiddleware.WriteError(w, r, http.StatusForbidden, "forbidden",
+			"Insufficient permissions for this action", nil)
+		return true
+	}
+	if errors.Is(err, ErrConcurrentModification) {
+		appMiddleware.WriteError(w, r, http.StatusConflict, "conflict",
+			"Review was modified concurrently", nil)
+		return true
+	}
+	if errors.Is(err, ErrModeratorNotFound) {
+		appMiddleware.WriteError(w, r, http.StatusBadRequest, "invalid_moderator",
+			"Moderator not found or role mismatch", nil)
 		return true
 	}
 	return false

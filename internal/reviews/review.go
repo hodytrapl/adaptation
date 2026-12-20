@@ -52,6 +52,8 @@ type Review struct {
 	CreatedAt   time.Time  `json:"created_at"`
 	AssigneeID  *int64     `json:"assignee_id,omitempty"`
 	AssignedAt  *time.Time `json:"assigned_at,omitempty"`
+	ResolvedAt  *time.Time `json:"resolved_at,omitempty"`
+	ResolvedBy  *int64     `json:"resolved_by,omitempty"`
 }
 
 // CreateReviewRequest — DTO для POST /api/v1/reviews.
@@ -96,4 +98,11 @@ type ListResponse struct {
 
 type AssignReviewRequest struct {
 	ModeratorID int64 `json:"moderator_id" validate:"required,min=1"`
+}
+
+// ModeratorDTO — минимальная проекция модератора для селекта назначения.
+// Не User целиком: фронту нужны только id и name.
+type ModeratorDTO struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
 }

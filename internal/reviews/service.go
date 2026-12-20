@@ -12,6 +12,9 @@ import (
 // ErrInvalidStatusChange — попытка недопустимого перехода статуса.
 var ErrInvalidStatusChange = errors.New("reviews: invalid status transition")
 var ErrForbidden = errors.New("reviews: forbidden")
+var ErrModeratorNotFound = errors.New("reviews: moderator not found")
+var ErrConcurrentModification = errors.New("reviews: concurrent modification")
+var ErrNotFound = errors.New("reviews: not found")
 
 // Store — контракт хранилища. Service не знает, Postgres это или что-то ещё.
 // Это даёт возможность юнит-тестить сервис без БД.
@@ -20,11 +23,13 @@ type Store interface {
 	GetByID(ctx context.Context, id int64) (*Review, error)
 	List(ctx context.Context, f ListFilter) ([]Review, int, error)
 	Update(ctx context.Context, r *Review) (*Review, error)
-	UpdateStatus(ctx context.Context, id, statusID int64) (*Review, error)
+	UpdateStatus(ctx context.Context, id, statusID, newStatusID, actorID int64) (*Review, error)
 	Delete(ctx context.Context, id int64) error
 	FindStale(ctx context.Context, threshold time.Duration) ([]Review, error)
 	Assign(ctx context.Context, reviewID, moderatorID int64) (*Review, error)
 	GetUserForAssign(ctx context.Context, userID int64) (*UserForAssign, error)
+	ListModerators(ctx context.Context) ([]ModeratorDTO, error)
+	MarkNotified(ctx context.Context, id int64) error
 }
 
 // Notifier — уведомления. Может быть nil — тогда уведомления отключены.
@@ -123,7 +128,7 @@ func (s *Service) ChangeStatus(ctx context.Context, id, newStatusID int64, claim
 	if err := authorizeTransition(cur, newStatusID, claims); err != nil {
 		return nil, err
 	}
-	return s.store.UpdateStatus(ctx, id, newStatusID)
+	return s.store.UpdateStatus(ctx, id, cur.StatusID, newStatusID, claims.UserID)
 }
 
 func authorizeTransition(cur *Review, to int64, c *authz.Claims) error {
@@ -173,17 +178,16 @@ func (s *Service) processStale(ctx context.Context, threshold time.Duration) {
 		return
 	}
 	for i := range stale {
-		if s.notifier != nil {
-			if err := s.notifier.ReviewStale(ctx, &stale[i]); err != nil {
-				log.Printf("stale notify id=%d: %v", stale[i].ID, err)
-			}
+		r := &stale[i]
+		if err := s.notifier.ReviewStale(ctx, r); err != nil {
+			log.Printf("stale notify id=%d: %v", r.ID, err)
+			continue
+		}
+		if err := s.store.MarkNotified(ctx, r.ID); err != nil {
+			log.Printf("stale mark notified id=%d: %v", r.ID, err)
 		}
 	}
 }
-
-// ErrModeratorNotFound — в системе нет пользователя с role=moderator
-// по указанному ID.
-var ErrModeratorNotFound = errors.New("reviews: moderator not found")
 
 func (s *Service) Assign(ctx context.Context, reviewID, moderatorID, actorID int64) (*Review, error) {
 	// 1. Проверяем, что модератор существует и у него нужная роль.
@@ -207,4 +211,8 @@ func (s *Service) Assign(ctx context.Context, reviewID, moderatorID, actorID int
 
 	// 3. Атомарное назначение (CAS — см. пункт ниже).
 	return s.store.Assign(ctx, reviewID, moderatorID)
+}
+
+func (s *Service) ListModerators(ctx context.Context) ([]ModeratorDTO, error) {
+	return s.store.ListModerators(ctx)
 }
