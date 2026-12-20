@@ -242,26 +242,32 @@ func (s *pgStore) Update(ctx context.Context, r *Review) (*Review, error) {
 	return &out, nil
 }
 
-func (s *pgStore) UpdateStatus(ctx context.Context, id, expectedStatusID, newStatusID int64, actorID int64) (*Review, error) {
-	const q = `
-        UPDATE reviews
-        SET status_id   = $1,
-            resolved_at = CASE WHEN $1 IN ($4, $5) THEN now() ELSE resolved_at END,
-            resolved_by = CASE WHEN $1 IN ($4, $5) THEN $6   ELSE resolved_by END
-        WHERE id = $2 AND status_id = $3
-        RETURNING ` + reviewColumnsRaw
+func (s *pgStore) UpdateStatus(ctx context.Context, id, expectedStatusID, newStatusID, actorID int64) (*Review, error) {
+	var (
+		q    string
+		args []any
+	)
+	if newStatusID == StatusResolved || newStatusID == StatusRejected {
+		q = `
+            UPDATE reviews
+            SET status_id   = $1,
+                resolved_at = now(),
+                resolved_by = $4
+            WHERE id = $2 AND status_id = $3
+            RETURNING ` + reviewColumnsRaw
+		args = []any{newStatusID, id, expectedStatusID, actorID}
+	} else {
+		q = `
+            UPDATE reviews
+            SET status_id = $1
+            WHERE id = $2 AND status_id = $3
+            RETURNING ` + reviewColumnsRaw
+		args = []any{newStatusID, id, expectedStatusID}
+	}
 
 	var out Review
-	err := scanReview(s.db.QueryRowContext(ctx, q,
-		newStatusID,      // $1
-		id,               // $2
-		expectedStatusID, // $3
-		StatusResolved,   // $4
-		StatusRejected,   // $5
-		actorID,          // $6
-	), &out)
+	err := scanReview(s.db.QueryRowContext(ctx, q, args...), &out)
 	if errors.Is(err, sql.ErrNoRows) {
-		// Различаем not_found vs concurrent modification.
 		if _, gerr := s.GetByID(ctx, id); errors.Is(gerr, ErrNotFound) {
 			return nil, ErrNotFound
 		}
