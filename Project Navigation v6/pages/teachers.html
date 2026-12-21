@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#091224">
+    <title>Преподаватели | Компьютерная Академия TOP</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <link rel="stylesheet" href="../styles/root.css">
+    <link rel="stylesheet" href="../styles/pages/teachers.css">
+</head>
+<body>
+    <div class="toast-msg" id="toastNotification" role="status" aria-live="polite"></div>
+
+    <div class="kiosk-app">
+        <!-- ЕДИНАЯ БОКОВАЯ ПАНЕЛЬ -->
+        <aside class="site-sidebar">
+            <div class="site-sidebar__brand">
+                <a href="../Home.html" class="site-sidebar__logo" aria-label="На главную TOP">
+                    <span class="site-sidebar__logo-text">top</span>
+                    <span class="site-sidebar__logo-corner"></span>
+                </a>
+                <div class="site-sidebar__subtitle">Компьютерная<br>Академия</div>
+            </div>
+
+            <nav class="site-sidebar__nav" aria-label="Основная навигация">
+                <a href="../Home.html" class="site-sidebar__link">
+                    <i class="fa-solid fa-house" aria-hidden="true"></i>
+                    <span>Главная</span>
+                </a>
+                <a href="Map.html" class="site-sidebar__link">
+                    <i class="fa-solid fa-map-location-dot" aria-hidden="true"></i>
+                    <span>Карта колледжа</span>
+                </a>
+                <a href="Ivent.html" class="site-sidebar__link">
+                    <i class="fa-solid fa-calendar-days" aria-hidden="true"></i>
+                    <span>Мероприятия</span>
+                </a>
+                <a href="Otzv.html" class="site-sidebar__link">
+                    <i class="fa-solid fa-comments" aria-hidden="true"></i>
+                    <span>Отзывы и предложения</span>
+                </a>
+                <a href="faq.html" class="site-sidebar__link">
+                    <i class="fa-solid fa-circle-question" aria-hidden="true"></i>
+                    <span>Вопрос-ответ</span>
+                </a>
+                <a href="teachers.html" class="site-sidebar__link is-active" aria-current="page">
+                    <i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i>
+                    <span>Преподаватели</span>
+                </a>
+            </nav>
+
+            <div class="site-sidebar__footer">
+                Информационный терминал<br>
+                Компьютерная Академия TOP<br>
+                © 2026
+            </div>
+        </aside>
+        <!-- КОНЕЦ БОКОВОЙ ПАНЕЛИ -->
+
+        <main class="kiosk-app__content">
+            <header class="hero-banner">
+                <div class="hero-banner__controls">
+                    <button class="btn-exit" type="button" onclick="showToast('Сессия завершена')">Выход</button>
+                    <div class="user-avatar" aria-label="Профиль студента">А</div>
+                </div>
+
+                <div class="hero-title">
+                    <div class="hero-title__eyebrow">Команда академии TOP</div>
+                    <h1>Наши преподаватели</h1>
+                    <p>Знакомься с преподавателями, изучай их дисциплины и находи нужные контакты.</p>
+                </div>
+            </header>
+
+            <section class="page-container">
+                <div class="page-heading">
+                    <div>
+                        <h2>Список преподавателей</h2>
+                        <p>Добавляй и редактируй информацию о преподавателях академии.</p>
+                    </div>
+                    <button class="primary-button" type="button" onclick="openTeacherModal()">
+                        <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                        Добавить преподавателя
+                    </button>
+                </div>
+
+                <div class="toolbar">
+                    <label class="search-field">
+                        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                        <input id="searchInput" type="search" placeholder="Поиск по имени, предмету или кабинету..." autocomplete="off">
+                    </label>
+
+                    <label class="filter-field">
+                        <select id="subjectFilter" aria-label="Фильтр по дисциплине">
+                            <option value="">Все дисциплины</option>
+                        </select>
+                    </label>
+
+                    <div class="toolbar-count">
+                        <strong id="teacherCount">0</strong>
+                        <span>преподавателей</span>
+                    </div>
+                </div>
+
+                <div class="teachers-grid" id="teachersGrid"></div>
+
+                <div class="empty-state is-visible" id="emptyState">
+                    <div class="empty-state__icon">
+                        <i class="fa-solid fa-user-plus" aria-hidden="true"></i>
+                    </div>
+                    <h3 id="emptyTitle">Пока нет преподавателей</h3>
+                    <p id="emptyDescription">Добавь первого преподавателя, заполнив карточку. Все внесённые данные сохранятся в этом браузере.</p>
+                    <button class="primary-button" type="button" onclick="openTeacherModal()">
+                        <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                        Добавить преподавателя
+                    </button>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- ФОРМА ДОБАВЛЕНИЯ И РЕДАКТИРОВАНИЯ -->
+    <div class="modal" id="teacherModal" aria-hidden="true">
+        <div class="modal-window" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+            <div class="modal-header">
+                <h2 id="modalTitle">Новый преподаватель</h2>
+                <button class="modal-close" type="button" onclick="closeTeacherModal()" aria-label="Закрыть окно">&times;</button>
+            </div>
+
+            <form class="teacher-form" id="teacherForm">
+                <div class="form-grid">
+                    <div class="form-group form-group--full">
+                        <label for="teacherName">ФИО преподавателя <span>*</span></label>
+                        <input class="form-control" id="teacherName" name="name" type="text" maxlength="100" placeholder="Например, Иванов Иван Иванович" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="teacherSubject">Дисциплина <span>*</span></label>
+                        <input class="form-control" id="teacherSubject" name="subject" type="text" maxlength="80" placeholder="Например, Программирование" list="subjectSuggestions" required>
+                        <datalist id="subjectSuggestions">
+                            <option value="Программирование"></option>
+                            <option value="Веб-разработка"></option>
+                            <option value="Базы данных"></option>
+                            <option value="Компьютерные сети"></option>
+                            <option value="Математика"></option>
+                            <option value="Английский язык"></option>
+                            <option value="Информационные технологии"></option>
+                        </datalist>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="teacherRoom">Кабинет</label>
+                        <input class="form-control" id="teacherRoom" name="room" type="text" maxlength="30" placeholder="Например, 204">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="teacherEmail">Электронная почта</label>
+                        <input class="form-control" id="teacherEmail" name="email" type="email" maxlength="120" placeholder="teacher@example.com">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="teacherPhone">Телефон</label>
+                        <input class="form-control" id="teacherPhone" name="phone" type="tel" maxlength="30" placeholder="+7 (___) ___-__-__">
+                    </div>
+
+                    <div class="form-group form-group--full">
+                        <label for="teacherPhoto">Ссылка на фотографию</label>
+                        <input class="form-control" id="teacherPhoto" name="photo" type="url" maxlength="500" placeholder="https://example.com/photo.jpg">
+                        <span class="form-hint">Необязательно. Если оставить поле пустым, на карточке будут отображаться инициалы.</span>
+                    </div>
+
+                    <div class="form-group form-group--full">
+                        <label for="teacherDescription">О преподавателе</label>
+                        <textarea class="form-control" id="teacherDescription" name="description" maxlength="500" placeholder="Краткая информация, опыт работы, направления преподавания..."></textarea>
+                    </div>
+                </div>
+
+                <div class="form-error" id="formError" role="alert"></div>
+
+                <div class="modal-actions">
+                    <button class="secondary-button" type="button" onclick="closeTeacherModal()">Отмена</button>
+                    <button class="primary-button" type="submit">
+                        <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
+                        Сохранить преподавателя
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <script src="../scripts/api/config.js" defer></script>
+    <script src="../scripts/utils/utils.js" defer></script>
+    <script src="../scripts/ui/ui.js" defer></script>
+    <script src="../scripts/api/api.js" defer></script>
+    <script src="../scripts/pages/teachers.js" defer></script>
+</body>
+</html>

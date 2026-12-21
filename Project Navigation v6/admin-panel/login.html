@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Авторизация</title>
+  <link rel="stylesheet" href="styles/login.css">
+</head>
+<body>
+  <main class="auth-container">
+    <div class="logo">MapDrive TOP</div>
+    <h1>Добро пожаловать</h1>
+    <p class="subtitle">Войдите в свою учётную запись</p>
+
+    <form id="loginForm" novalidate>
+      <div class="form-group">
+        <label for="login">Логин или электронная почта</label>
+        <input type="text" id="login" name="login" placeholder="Введите логин"
+               autocomplete="username" required>
+      </div>
+
+      <div class="form-group">
+        <label for="password">Пароль</label>
+        <div class="password-wrapper">
+          <input type="password" id="password" name="password"
+                 placeholder="Введите пароль" autocomplete="current-password" required>
+          <button type="button" class="toggle-password" id="togglePassword"
+                  aria-label="Показать пароль">Показать</button>
+        </div>
+      </div>
+
+      <p id="loginError" class="login-error" role="alert" hidden></p>
+
+      <button type="submit" class="login-button" id="loginSubmit">Войти</button>
+    </form>
+
+    <div class="footer">Нет аккаунта? Обратись к администрации</div>
+    <a href="../Home.html" class="back-link">← Вернуться на главную</a>
+  </main>
+
+  <script src="scripts/api/config.js"></script>
+  <script src="scripts/core/auth.js"></script>
+  <script src="scripts/api/http.js"></script>
+  <script src="scripts/api/auth.api.js"></script>
+  <script src="scripts/ui/login.ui.js"></script>
+</body>
+</html>

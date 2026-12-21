@@ -1,0 +1,450 @@
+/* ================================================================
+   ROOT.CSS — ОБЩИЕ СТИЛИ
+   ================================================================ */
+
+/* 1. ПЕРЕМЕННЫЕ (объединение из всех файлов) */
+:root {
+  --color-bg-base: #091224;
+  --color-bg-sidebar: #0c1730;
+  --color-bg-card: #152342;
+  --color-bg-card-alt: #0f1b34;
+  --color-bg-hover: #1b2c52;
+
+  --color-border: #23355d;
+  --color-border-subtle: #182645;
+  --color-border-glow: #3b82f6;
+
+  --color-accent-blue: #2563eb;
+  --color-accent-sky: #38bdf8;
+  --color-accent-red: #dc2626;
+
+  --color-status-green: #22c55e;
+  --color-status-red: #ef4444;
+  --color-status-amber: #f59e0b;
+
+  --color-text-main: #ffffff;
+  --color-text-muted: #8da1c4;
+  --color-text-dim: #596f96;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 9999px;
+
+  --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.35);
+  --shadow-glow: 0 0 16px rgba(37, 99, 235, 0.4);
+
+  --font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* 2. RESET */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+/* 3. БАЗА */
+html, body {
+  min-height: 100%;
+  width: 100%;
+  background: var(--color-bg-base);
+  color: var(--color-text-main);
+  font-family: var(--font-family);
+  -webkit-font-smoothing: antialiased;
+}
+
+button, input, textarea { font: inherit; }
+button { cursor: pointer; }
+a { text-decoration: none; color: inherit; }
+
+::selection { background: var(--color-accent-blue); color: #ffffff; }
+
+/* 4. СКРОЛЛБАР */
+::-webkit-scrollbar { width: 7px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: var(--radius-pill);
+}
+
+/* 5. КАРКАС */
+.kiosk-app {
+  display: flex;
+  min-height: 100vh;
+  width: 100%;
+  background: var(--color-bg-base);
+}
+
+.kiosk-app__content {
+  flex: 1;
+  min-width: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 6. БОКОВАЯ ПАНЕЛЬ (ЕДИНАЯ) */
+.site-sidebar {
+  width: 280px;
+  min-height: 100vh;
+  flex: 0 0 280px;
+  padding: 28px 16px 18px;
+  background: var(--color-bg-sidebar);
+  border-right: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  z-index: 50;
+}
+
+.site-sidebar__brand { padding: 0 12px 34px; }
+
+.site-sidebar__logo {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 4px;
+  text-decoration: none;
+}
+
+.site-sidebar__logo-text {
+  color: #ffffff;
+  font-size: 38px;
+  font-weight: 900;
+  line-height: 0.9;
+  letter-spacing: -1.5px;
+}
+
+.site-sidebar__logo-corner {
+  width: 16px;
+  height: 16px;
+  margin-top: 4px;
+  border-top: 3.5px solid var(--color-accent-red);
+  border-right: 3.5px solid var(--color-accent-red);
+}
+
+.site-sidebar__subtitle {
+  margin-top: 8px;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+
+.site-sidebar__nav {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.site-sidebar__link {
+  width: 100%;
+  min-height: 48px;
+  padding: 13px 16px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+
+.site-sidebar__link i {
+  width: 21px;
+  flex: 0 0 21px;
+  color: var(--color-text-muted);
+  font-size: 18px;
+  text-align: center;
+  transition: color 0.2s;
+}
+
+.site-sidebar__link:hover {
+  border-color: var(--color-border);
+  background: var(--color-bg-card);
+  color: #ffffff;
+}
+.site-sidebar__link:hover i { color: var(--color-accent-sky); }
+
+.site-sidebar__link.is-active {
+  border-color: #315ca5;
+  background: #193262;
+  color: #ffffff;
+  box-shadow: inset 3px 0 0 var(--color-accent-sky);
+}
+.site-sidebar__link.is-active i { color: var(--color-accent-sky); }
+
+.site-sidebar__footer {
+  margin-top: 28px;
+  padding: 16px 12px 0;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-dim);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+/* 7. ФИКСИРОВАННЫЙ ЛОГОТИП (одинаковый для всех страниц) */
+.kiosk-app__sidebar,
+.site-sidebar {
+  padding-top: 132px !important;
+}
+
+.sidebar__brand,
+.site-sidebar__brand {
+  position: fixed !important;
+  top: 32px !important;
+  left: 24px !important;
+  width: 220px !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  text-align: left !important;
+  z-index: 80 !important;
+  transform: none !important;
+}
+
+.brand-logo,
+.site-sidebar__logo {
+  display: inline-flex !important;
+  align-items: flex-start !important;
+  justify-content: flex-start !important;
+  gap: 4px !important;
+  margin: 0 !important;
+  text-decoration: none !important;
+}
+
+.brand-logo__text,
+.site-sidebar__logo-text {
+  color: #ffffff !important;
+  font-family: 'Inter', sans-serif !important;
+  font-size: 38px !important;
+  font-weight: 900 !important;
+  line-height: 0.9 !important;
+  letter-spacing: -1.5px !important;
+  text-transform: lowercase !important;
+}
+
+.brand-logo__corner,
+.site-sidebar__logo-corner {
+  width: 16px !important;
+  height: 16px !important;
+  margin: 4px 0 0 !important;
+  border: 0 !important;
+  border-top: 3.5px solid var(--color-accent-red) !important;
+  border-right: 3.5px solid var(--color-accent-red) !important;
+  flex: 0 0 16px !important;
+}
+
+.brand-logo__subtitle,
+.site-sidebar__subtitle {
+  display: block !important;
+  margin: 6px 0 0 !important;
+  color: var(--color-text-muted) !important;
+  font-family: 'Inter', sans-serif !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  line-height: 1.3 !important;
+  letter-spacing: 0.8px !important;
+  text-transform: uppercase !important;
+}
+
+/* 8. ВЕРХНИЕ КНОПКИ (Выход, Аватар) */
+.hero-banner__controls,
+.hero-controls {
+  position: absolute;
+  top: 18px;
+  right: 24px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.btn-exit {
+  padding: 7px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--radius-md);
+  background: rgba(12, 23, 48, 0.75);
+  backdrop-filter: blur(8px);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 0.2s, border-color 0.2s;
+}
+.btn-exit:hover {
+  background: rgba(12, 23, 48, 0.95);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.user-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, #d946ef, #8b5cf6);
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 800;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+/* 9. БАЗОВЫЙ БАННЕР (высоту/фон каждая страница переопределяет) */
+.hero-banner {
+  position: relative;
+  overflow: hidden;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* 10. TOAST (объединение трёх вариантов) */
+.toast-msg,
+.toast {
+  position: fixed;
+  top: 24px;
+  left: 50%;
+  z-index: 200;
+  max-width: calc(100% - 30px);
+  padding: 12px 22px;
+  border: 1px solid #60a5fa;
+  border-radius: var(--radius-pill);
+  background: #1e3a8a;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -100px);
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.toast-msg--visible,
+.toast-msg.is-visible,
+.toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* 11. МОДАЛКИ (объединение File 1 + File 3) */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 11, 25, 0.85);
+  backdrop-filter: blur(6px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 20px;
+}
+
+.modal-overlay--active,
+.modal-overlay.active { display: flex; }
+
+.modal-window {
+  width: 460px;
+  max-width: 100%;
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border-glow);
+  border-radius: var(--radius-lg);
+  padding: 25px;
+  box-shadow: var(--shadow-card);
+  position: relative;
+}
+
+.modal-window__close,
+.modal-close {
+  position: absolute;
+  top: 15px;
+  right: 18px;
+  background: transparent;
+  border: none;
+  color: var(--color-text-muted);
+  font-size: 22px;
+  cursor: pointer;
+}
+
+/* 12. ПЛАВАЮЩИЙ ДОК
+   Примечание: используется ТОЛЬКО на home (File 1) и events (File 3),
+   но вынесен в root для единообразия */
+.floating-dock {
+  position: fixed;
+  bottom: 18px;
+  left: calc(280px + (100vw - 280px) / 2);
+  transform: translateX(-50%);
+  background: rgba(19, 32, 63, 0.95);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  padding: 6px 20px;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  z-index: 50;
+}
+
+.dock-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  border: none;
+  color: var(--color-text-muted);
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+}
+
+.dock-btn:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+  transform: scale(1.1);
+}
+
+.dock-btn--active {
+  color: #ffffff;
+  background: var(--color-accent-blue);
+  box-shadow: 0 0 12px rgba(37, 99, 235, 0.5);
+}
+
+/* 13. АДАПТИВНОСТЬ САЙДБАРА */
+@media (max-width: 760px) {
+  .site-sidebar {
+    width: 230px;
+    flex-basis: 230px;
+    padding: 24px 12px 16px;
+  }
+  .site-sidebar__link { padding: 12px 13px; font-size: 13px; }
+}
+
+@media (max-width: 560px) {
+  .site-sidebar {
+    width: 76px;
+    flex-basis: 76px;
+    padding: 20px 8px 12px;
+  }
+  .site-sidebar__brand { padding: 0 0 28px; text-align: center; }
+  .site-sidebar__logo { justify-content: center; }
+  .site-sidebar__logo-text { font-size: 30px; }
+  .site-sidebar__logo-corner { width: 11px; height: 11px; border-width: 2.5px; }
+  .site-sidebar__subtitle,
+  .site-sidebar__link span,
+  .site-sidebar__footer { display: none; }
+  .site-sidebar__link { min-height: 48px; padding: 12px 0; justify-content: center; }
+  .site-sidebar__link i { width: auto; flex-basis: auto; font-size: 19px; }
+}

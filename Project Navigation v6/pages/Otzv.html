@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Отзывы и предложения | College TOP</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+    <link rel="stylesheet" href="../styles/root.css">
+    <link rel="stylesheet" href="../styles/pages/reviews.css">
+</head>
+<body>
+<div class="layout">
+
+<!-- ЕДИНАЯ БОКОВАЯ ПАНЕЛЬ -->
+<aside class="site-sidebar">
+    <div class="site-sidebar__brand">
+        <a href="../Home.html" class="site-sidebar__logo" aria-label="На главную TOP">
+            <span class="site-sidebar__logo-text">top</span>
+            <span class="site-sidebar__logo-corner"></span>
+        </a>
+        <div class="site-sidebar__subtitle">MapDrive<br>Навигация</div>
+    </div>
+    <nav class="site-sidebar__nav" aria-label="Основная навигация">
+        <a href="../Home.html" class="site-sidebar__link">
+            <i class="fa-solid fa-house" aria-hidden="true"></i>
+            <span>Главная</span>
+        </a>
+        <a href="Map.html" class="site-sidebar__link">
+            <i class="fa-solid fa-map-location-dot" aria-hidden="true"></i>
+            <span>Карта колледжа</span>
+        </a>
+     
+        <a href="Otzv.html" class="site-sidebar__link is-active" aria-current="page">
+            <i class="fa-solid fa-comments" aria-hidden="true"></i>
+            <span>Отзывы и предложения</span>
+        </a>
+       
+       
+    </nav>
+    <div class="site-sidebar__footer">
+     Информационный терминал
+     <br/>
+      TOP College
+     <br/>
+     © 2027
+    </div>
+</aside>
+<!-- КОНЕЦ ЕДИНОЙ БОКОВОЙ ПАНЕЛИ -->
+
+<main class="main">
+
+<div class="topbar">
+
+<div class="breadcrumb">
+<a href="../Home.html">Главная</a> / <span>Отзывы и предложения</span>
+</div>
+
+<div class="profile">
+<div class="profile-icon">
+<i class="fa-solid fa-user"></i>
+</div>
+
+<span>Студент</span>
+</div>
+
+</div>
+
+<header class="page-header">
+
+<div class="page-label">
+Обратная связь
+</div>
+
+<h1>
+Отзывы и предложения
+</h1>
+
+<p>
+Поделитесь своим мнением об College TOP.
+Ваши отзывы помогают нам становиться лучше,
+а предложения могут сделать обучение комфортнее
+для каждого студента.
+</p>
+
+</header>
+
+<section class="stats">
+<div class="stat-card">
+        <i class="fa-solid fa-comments"></i>
+        <div class="stat-number" id="totalReviews">0</div>
+        <div class="stat-label">Всего отзывов</div>
+    </div>
+
+    <!-- <div class="stat-card">
+        <i class="fa-solid fa-star"></i>
+        <div class="stat-number" id="averageRating">—</div>
+        <div class="stat-label">Средняя оценка</div>
+    </div> -->
+<!--
+    <div class="stat-card">
+        <i class="fa-solid fa-circle-check"></i>
+        <div class="stat-number" id="resolvedPercent">—</div>
+        <div class="stat-label">Решено вопросов</div>
+    </div>
+-->
+</section>
+
+<div class="content-grid">
+
+<section class="panel">
+
+<div class="panel-header">
+
+<div class="panel-icon">
+<i class="fa-solid fa-pen-to-square"></i>
+</div>
+
+<div>
+<h2>Оставить отзыв</h2>
+
+<p>
+Расскажите о своём опыте обучения
+</p>
+</div>
+
+</div>
+
+<form id="reviewForm">
+
+<div class="form-group">
+
+<label for="reviewName">
+Ваше имя
+</label>
+
+<input
+type="text"
+id="reviewName"
+placeholder="Введите ваше имя"
+maxlength="500"
+required
+>
+
+</div>
+
+<div class="form-group">
+
+<label for="reviewText">
+Текст отзыва
+</label>
+
+<textarea
+id="reviewText"
+placeholder="Напишите, что вам нравится или что хотелось бы улучшить..."
+maxlength="5000"
+required
+></textarea>
+
+</div>
+
+<button type="submit" class="submit-btn">
+<i class="fa-solid fa-paper-plane"></i>
+Опубликовать отзыв
+</button>
+
+</form>
+
+</section>
+
+<section class="panel reviews-panel" id="allReviews">
+
+<div class="panel-header">
+
+<div class="panel-icon">
+<i class="fa-solid fa-message"></i>
+</div>
+
+<div>
+<h2>Все отзывы</h2>
+
+<p>
+Список сообщений студентов академии
+</p>
+</div>
+
+</div>
+
+<div class="reviews-list" id="reviewsList"></div>
+
+</section>
+
+</div>
+
+<section class="suggestion-box">
+
+<div class="suggestion-icon">
+<i class="fa-solid fa-lightbulb"></i>
+</div>
+
+<div>
+
+<h3>
+Есть идея, как сделать академию лучше?
+</h3>
+
+<p>
+Напишите о своих пожеланиях в форме выше.
+Мы ценим каждое мнение и стремимся сделать
+учебную среду удобнее для студентов.
+</p>
+
+</div>
+
+</section>
+
+<footer class="footer">
+
+<span>
+© 2026 College TOP
+</span>
+
+<span>
+Информационный портал для студентов
+</span>
+
+</footer>
+
+</main>
+
+</div>
+
+<div class="toast" id="toast">
+Отзыв успешно опубликован!
+</div>
+
+    <script src="../scripts/api/config.js" defer></script>
+    <script src="../scripts/utils/utils.js" defer></script>
+    <script src="../scripts/ui/ui.js" defer></script>
+    <script src="../scripts/api/api.js" defer></script>
+    <script src="../scripts/pages/reviews.js" defer></script>
+
+</body>
+</html>

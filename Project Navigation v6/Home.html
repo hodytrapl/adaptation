@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="ru">
+ <head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+  <title>
+   Информационный терминал — Компьютерная Академия TOP
+  </title>
+  <!-- Google Fonts: Inter -->
+  <link href="https://fonts.googleapis.com" rel="preconnect"/>
+  <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet"/>
+  <!-- Иконки Font Awesome 6 -->
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet"/>
+  <link href="styles/root.css" rel="stylesheet"/>
+  <link href="styles/pages/home.css" rel="stylesheet"/>
+ </head>
+ <body>
+  <!-- Всплывающее системное уведомление -->
+  <div class="toast-msg" id="toastNotification">
+   Сообщение успешно отправлено!
+  </div>
+  <!-- Главный контейнер терминала -->
+  <div class="kiosk-app">
+   
+   <aside class="kiosk-app__sidebar">
+    <!-- Логотип Компьютерной Академии ТОП -->
+    <div class="sidebar__brand">
+     <a class="brand-logo" href="Home.html">
+      <span class="brand-logo__text">
+       top
+      </span>
+      <span class="brand-logo__corner" title="Фирменный элемент TOP">
+      </span>
+     </a>
+     <div class="brand-logo__subtitle">
+      MapDrive
+      <br/>
+      Навигация
+     </div>
+    </div>
+    <!-- Пункты меню -->
+    <nav class="sidebar__nav">
+     <a class="nav-btn nav-btn--active" href="Home.html">
+      <i class="fa-solid fa-house">
+      </i>
+      <span>
+       Главная
+      </span>
+     </a>
+     <a class="nav-btn" href="pages/Map.html">
+      <i class="fa-solid fa-map-location-dot">
+      </i>
+      <span>
+       Карта колледжа
+      </span>
+     </a>
+   
+     <a class="nav-btn" href="pages/Otzv.html">
+      <i class="fa-solid fa-comments">
+      </i>
+      <span>
+       Отзывы и предложения
+      </span>
+     </a>
+    
+      
+     </a>
+     
+    </nav>
+
+     <div class="site-sidebar__footer">
+     Информационный терминал
+     <br/>
+      TOP College
+     <br/>
+     © 2027
+    </div>
+   </aside>
+
+   <main class="kiosk-app__content">
+    <!-- 1. ВЕРХНИЙ БАННЕР С ФАСАДОМ ЗДАНИЯ -->
+    <header class="hero-banner">
+     <!-- Кнопки управления профилем справа вверху -->
+     <div class="hero-banner__controls">
+       <a href="pages/login.html" class="btn-exit" role="button">Вход</a>
+      <div class="user-avatar" onclick="openProfile()" title="Студент Анатолий">
+       А
+      </div>
+     </div>
+     <!-- Детализированный векторный фасад здания академии -->
+     <svg class="building-graphic" preserveaspectratio="none" viewbox="0 0 1200 320">
+      <defs>
+       <lineargradient id="skyGrad" x1="0" x2="0" y1="0" y2="1">
+        <stop offset="0%" stop-color="#4a7eb5">
+        </stop>
+        <stop offset="45%" stop-color="#6ea2d8">
+        </stop>
+        <stop offset="100%" stop-color="#2a4d7d">
+        </stop>
+       </lineargradient>
+       <lineargradient id="facadeGlass" x1="0" x2="1" y1="0" y2="1">
+        <stop offset="0%" stop-color="#142c54">
+        </stop>
+        <stop offset="100%" stop-color="#08142b">
+        </stop>
+       </lineargradient>
+       <lineargradient id="metalBevel" x1="0" x2="1" y1="0" y2="0">
+        <stop offset="0%" stop-color="#1f2937">
+        </stop>
+        <stop offset="100%" stop-color="#374151">
+        </stop>
+       </lineargradient>
+      </defs>
+      <!-- Небо -->
+      <rect fill="url(#skyGrad)" height="320" width="1200">
+      </rect>
+      <!-- Перспектива фасада корпуса -->
+      <g transform="skewX(-14) translate(140, 0)">
+       <!-- Верхний скошенный козырек здания -->
+         
+     </svg>
+     <!-- Фасадная вывеска Академии ТОП -->
+     <div class="hero-banner__title">
+      <span class="hero-title__top">
+         TOP
+      </span>
+      <span class="hero-title__bar">
+      </span>
+      <span class="hero-title__sub">
+         MapDrive
+      </span>
+     </div>
+     <!-- Плавающий виджет предложений справа -->
+     <a class="hero-feedback-widget" href="pages/Otzv.html#reviewForm">
+      <h4 class="hero-feedback-widget__text">
+       Есть идея, проблема или пожелание?
+      </h4>
+      <p class="hero-feedback-widget__desc">
+       Оставь сообщение - мы обязательно рассмотрим
+      </p>
+      <div class="hero-feedback-widget__arrow">
+       <i class="fa-solid fa-arrow-up-right-from-square">
+       </i>
+      </div>
+     </a>
+    </header>
+    <!-- 2. ЧЕТЫРЕ БЫСТРЫЕ КАРТОЧКИ В РЯД -->
+    <section class="quick-actions">
+     <a class="action-card" href="pages/Map.html">
+      <div class="action-card__header">
+       <i class="fa-solid fa-map-location-dot" style="color: var(--color-accent-sky);">
+       </i>
+       <h3 class="action-card__title">
+        Карта колледжа
+       </h3>
+      </div>
+      <p class="action-card__text">
+       Найди нужную аудиторию, свободна ли аудитория и быстро ориентируйся в здании
+      </p>
+      <i class="fa-solid fa-network-wired action-card__icon-badge">
+      </i>
+     </a>
+
+      <i class="fa-regular fa-calendar-check action-card__icon-badge" style="color: rgba(255,255,255,0.45);">
+      </i>
+     </a>
+     <a class="action-card" href="pages/Otzv.html">
+      <div class="action-card__header">
+       <i class="fa-solid fa-comments" style="color: var(--color-text-muted);">
+       </i>
+       <h3 class="action-card__title">
+        Отзывы и предложения
+       </h3>
+      </div>
+      <p class="action-card__text">
+       Есть идея, проблема или пожелание? Оставь сообщение — мы обязательно рассмотрим
+      </p>
+      <i class="fa-regular fa-message action-card__icon-badge">
+      </i>
+     </a>
+     
+    </section>
+    <!-- 3. ОСНОВНАЯ СЕТКА: 3 КОЛОНКИ -->
+    <section class="dashboard-grid">
+     <!-- ================= КОЛОНКА 1: БЛИЖАЙШИЕ МЕРОПРИЯТИЯ ================= -->
+     <!-- ================= КОЛОНКА 2: ИНТЕРАКТИВНАЯ КАРТА ================= -->
+     <div class="dashboard-panel" id="mapPanel">
+      <div class="panel-header">
+       <h2 class="panel-header__title">
+        <i class="fa-solid fa-location-dot" style="color: var(--color-accent-sky);">
+        </i>
+        Карта колледжа
+       </h2>
+       <a class="panel-header__link" href="pages/Map.html">
+        Вся карта →
+       </a>
+      </div>
+      <div class="map-legend" style="margin-bottom: 12px;">
+       <div class="legend-item">
+        <span class="legend-indicator legend-indicator--free">
+        </span>
+        <span>
+         Свободно
+        </span>
+       </div>
+       <div class="legend-item">
+        <span class="legend-indicator legend-indicator--busy">
+        </span>
+        <span>
+         Занято
+        </span>
+       </div>
+      </div>
+      <!-- Переключатели этажей -->
+      <div class="floor-tabs">
+       <button class="floor-tab floor-tab--active" onclick="switchFloor(this, 1)">
+        1 этаж
+       </button>
+       <button class="floor-tab" onclick="switchFloor(this, 2)">
+        2 этаж
+       </button>
+       <button class="floor-tab" onclick="switchFloor(this, 3)">
+        3 этаж
+       </button>
+      </div>
+      <!-- Схема планировки этажа -->
+      <div aria-label="Схема этажа колледжа" class="floor-plan floor-plan--blueprint" id="floorPlan">
+       <div aria-label="Левая сторона здания" class="plan-side plan-side--left">
+        <button class="plan-room plan-room--left-1" onclick="showRoomInfo('01', 'Свободна', 'Аудитория в верхней левой части этажа')" type="button">
+         <span class="plan-room__status plan-room__status--free">
+         </span>
+         <span class="plan-room__number">
+          01
+         </span>
+         <span class="plan-room__label">
+          Аудитория
+         </span>
+         <span aria-hidden="true" class="plan-room__furniture">
+          <i>
+          </i>
+          <i>
+          </i>
+          <i>
+          </i>
+          <i>
+          </i>
+          <i>
+          </i>
+          <i>
+          </i>
+         </span>
+        </button>
+        <button class="plan-room plan-room--left-2" onclick="showRoomInfo('02', 'Занята', 'Аудитория в средней левой части этажа')" type="button">
+         <span class="plan-room__status plan-room__status--busy">
+         </span>
+         <span class="plan-room__number">
+          02
+         </span>
+         <span class="plan-room__label">
+          Аудитория
+         </span>
+         <span aria-hidden="true" class="plan-room__furniture">
+          <i>
+          </i>
+          <i>
+          </i>
+          <i>
+          </i>
+          <i>
+          </i>
+          <i>
+          </i>
+          <i>
+          </i>
+         </span>
+        </button>
+        <button class="plan-room plan-room--left-3" onclick="showRoomInfo('03', 'Занята', 'Аудитория в нижней левой части этажа')" type="button">
+         <span class="plan-room__status plan-room__status--busy">
+         </span>
+         <span class="plan-room__number">
+          03
+         </span>
+         <span class="plan-room__label">
+          Аудитория
+         </span>
+         <span aria-hidden="true" class="plan-room__furniture">
+          <i>
+          </i>
+          <i>
+          </i>
+          <i>
+          </i>
+          <i>
+          </i>
+          <i>
+          </i>
+          <i>
+          </i>
+         </span>
+        </button>
+        
+         
+        
+        </button>
+       </div>
+       <div aria-label="Центральный коридор" class="plan-corridor">
+        <span>
+         ЦЕНТРАЛЬНЫЙ КОРИДОР
+        </span>
+        <span class="plan-corridor__door plan-corridor__door--one">
+        </span>
+        <span class="plan-corridor__door plan-corridor__door--two">
+        </span>
+        <span class="plan-corridor__door plan-corridor__door--three">
+        </span>
+        <span class="plan-corridor__door plan-corridor__door--four">
+        </span>
+       </div>
+       <div aria-label="Правая сторона здания" class="plan-side plan-side--right">
+        <div class="plan-utility">
+         <button class="plan-room plan-room--utility" onclick="showRoomInfo('С-2', 'Служебное', 'Санитарное помещение')" type="button">
+          С/У
+         </button>
+         <button class="plan-room plan-room--utility" onclick="showRoomInfo('С-3', 'Служебное', 'Санитарное помещение')" type="button">
+          С/У
+         </button>
+        </div>
+        <button class="plan-room plan-room--right-1" onclick="showRoomInfo('04', 'Свободна', 'Верхняя аудитория правого крыла')" type="button">
+         <span class="plan-room__status plan-room__status--free">
+         </span>
+         <span class="plan-room__number">
+          04
+         </span>
+         <span class="plan-room__label">
+          Аудитория
+         </span>
+         <span aria-hidden="true" class="plan-room__furniture">
+          <i>
+          </i>
+          <i>
+          </i>
+          <i>
+          </i>
+          <i>
+          </i>
+          <i>
+          </i>
+          <i>
+          </i>
+         </span>
+        </button>
+        <button class="plan-room plan-room--right-2" onclick="showRoomInfo('05', 'Занята', 'Аудитория в верхней средней части правого крыла')" type="button">
+         <span class="plan-room__status plan-room__status--busy">
+         </span>
+         <span class="plan-room__number">
+          05
+         </span>
+         <span class="plan-room__label">
+          Аудитория
+         </span>
+         <span aria-hidden="true" class="plan-room__furniture">
+          <i>
+          </i>
+          <i>
+          </i>
+          <i>
+          </i>
+          <i>
+          </i>
+         </span>
+        </button>
+        <button class="plan-room plan-room--right-3" onclick="showRoomInfo('06', 'Занята', 'Аудитория в нижней средней части правого крыла')" type="button">
+         <span class="plan-room__status plan-room__status--busy">
+         </span>
+         <span class="plan-room__number">
+          06
+         </span>
+         <span class="plan-room__label">
+          Аудитория
+         </span>
+         <span aria-hidden="true" class="plan-room__furniture">
+          <i>
+          </i>
+          <i>
+          </i>
+          <i>
+          </i>
+          <i>
+          </i>
+         </span>
+        </button>
+        <button class="plan-room plan-room--right-4" onclick="showRoomInfo('07', 'Свободна', 'Большая аудитория в нижней части правого крыла')" type="button">
+         <span class="plan-room__status plan-room__status--free">
+         </span>
+         <span class="plan-room__number">
+          07
+         </span>
+         <span class="plan-room__label">
+          Большая аудитория
+         </span>
+         <span aria-hidden="true" class="plan-room__furniture">
+          <i>
+          </i>
+          <i>
+          </i>
+          <i>
+          </i>
+          <i>
+          </i>
+          <i>
+          </i>
+          <i>
+          </i>
+          <i>
+          </i>
+          <i>
+          </i>
+         </span>
+        </button>
+        <div class="plan-entrance">
+         ВХОД
+        </div>
+       </div>
+      </div>
+     </div>
+     <!-- ================= КОЛОНКА 3: ОТЗЫВЫ И ПОЛЕЗНАЯ ИНФО ================= -->
+     <div class="feedback-column">
+      <!-- Блок недавних отзывов -->
+      <div class="dashboard-panel" style="flex: 1;">
+       <div class="panel-header">
+        <h2 class="panel-header__title">
+         <i class="fa-regular fa-comments" style="color: var(--color-accent-sky);">
+         </i>
+         Недавние отзывы
+        </h2>
+        <a class="panel-header__link" href="pages/Otzv.html#allReviews">
+         Все отзывы →
+        </a>
+       </div>
+       <div class="reviews-list">
+        <!-- сюда reviews-list.js сложит карточки -->
+       </div>
+      </div>
+      <!-- Блок: Полезная информация -->
+     </div>
+    </section>
+    <!-- 4. ПЛАВАЮЩИЙ НИЖНИЙ ДОК-БАР ДЛЯ ТЕРМИНАЛА -->
+    <footer class="floating-dock">
+     <a class="dock-btn dock-btn--active" href="pages/Home.html" title="Главная">
+      <i class="fa-solid fa-house">
+      </i>
+     </a>
+     <a class="dock-btn" href="pages/Ivent.html" title="Мероприятия">
+      <i class="fa-regular fa-calendar-days">
+      </i>
+     </a>
+     <a class="dock-btn" href="pages/Map.html" title="Карта колледжа">
+      <i class="fa-solid fa-map-location-dot">
+      </i>
+     </a>
+     <button class="dock-btn" onclick="openContacts()" title="Связаться с куратором" type="button">
+      <i class="fa-solid fa-phone">
+      </i>
+     </button>
+    </footer>
+   </main>
+  </div>
+  <!-- ==========================================================================
+МОДАЛЬНОЕ ОКНО: ОТПРАВКА ОБРАЩЕНИЯ ИЛИ ПРЕДЛОЖЕНИЯ
+========================================================================== -->
+  <div class="modal-overlay" id="feedbackModal" onclick="closeFeedbackModal(event)">
+   <div class="modal-window" onclick="event.stopPropagation()">
+    <button class="modal-window__close" onclick="closeFeedbackModal()">
+     ×
+    </button>
+    <h3 class="modal-window__title">
+     Оставить обращение
+    </h3>
+    <p style="font-size: 12px; color: var(--color-text-muted); margin-bottom: 16px;">
+     Ваша идея, замечание или пожелание поступит напрямую в руководство Академии.
+    </p>
+    <form id="feedbackForm" onsubmit="submitFeedback(event)">
+     <input class="modal-form__input" id="feedbackName" placeholder="Ваше имя и группа" required="" type="text" value="Анатолий Ф. (Группа П-21)"/>
+     <textarea class="modal-form__textarea" id="feedbackText" placeholder="Опишите ваше предложение или вопрос..." required="" rows="4"></textarea>
+     <button class="modal-form__submit" type="submit">
+      Отправить сообщение
+     </button>
+    </form>
+   </div>
+  </div>
+  <div class="modal-overlay" id="infoModal" onclick="closeInfoModal(event)">
+   <div class="modal-window" onclick="event.stopPropagation()">
+    <button class="modal-window__close" onclick="closeInfoModal()" type="button">
+     ×
+    </button>
+    <h3 class="modal-window__title" id="infoModalTitle">
+    </h3>
+    <p id="infoModalBody">
+    </p>
+    <a class="modal-form__submit is-hidden" href="#" id="infoModalLink">
+    </a>
+   </div>
+  </div>
+  <script defer="" src="scripts/api/config.js">
+  </script>
+  <script defer="" src="scripts/utils/utils.js">
+  </script>
+  <script defer="" src="scripts/ui/ui.js">
+  </script>
+  <script defer="" src="scripts/api/api.js">
+  </script>
+  <script defer="" src="scripts/pages/home.js">
+  </script>
+
+  
+ </body>
+</html>
+

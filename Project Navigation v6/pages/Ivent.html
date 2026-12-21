@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+
+<html lang="ru">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Мероприятия — Компьютерная Академия TOP</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+<link rel="stylesheet" href="../styles/root.css">
+<link rel="stylesheet" href="../styles/pages/events.css">
+
+</head>
+
+<body>
+
+<div id="toast" class="toast">Раздел открыт</div>
+
+<div class="kiosk-app">
+
+<!-- SIDEBAR -->
+
+<!-- ЕДИНАЯ БОКОВАЯ ПАНЕЛЬ -->
+<aside class="site-sidebar">
+    <div class="site-sidebar__brand">
+        <a href="../Home.html" class="site-sidebar__logo" aria-label="На главную TOP">
+            <span class="site-sidebar__logo-text">top</span>
+            <span class="site-sidebar__logo-corner"></span>
+        </a>
+        <div class="site-sidebar__subtitle">Компьютерная<br>Академия</div>
+    </div>
+    <nav class="site-sidebar__nav" aria-label="Основная навигация">
+        <a href="../Home.html" class="site-sidebar__link">
+            <i class="fa-solid fa-house" aria-hidden="true"></i>
+            <span>Главная</span>
+        </a>
+        <a href="Map.html" class="site-sidebar__link">
+            <i class="fa-solid fa-map-location-dot" aria-hidden="true"></i>
+            <span>Карта колледжа</span>
+        </a>
+        <a href="Ivent.html" class="site-sidebar__link is-active" aria-current="page">
+            <i class="fa-solid fa-calendar-days" aria-hidden="true"></i>
+            <span>Мероприятия</span>
+        </a>
+        <a href="Otzv.html" class="site-sidebar__link">
+            <i class="fa-solid fa-comments" aria-hidden="true"></i>
+            <span>Отзывы и предложения</span>
+        </a>
+        <a href="faq.html" class="site-sidebar__link">
+            <i class="fa-solid fa-circle-question" aria-hidden="true"></i>
+            <span>Вопрос-ответ</span>
+        </a>
+        <a href="teachers.html" class="site-sidebar__link">
+            <i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i>
+            <span>Преподаватели</span>
+        </a>
+    </nav>
+    <div class="site-sidebar__footer">
+        Информационный терминал<br>
+        Компьютерная Академия TOP<br>
+        © 2026
+    </div>
+</aside>
+<!-- КОНЕЦ ЕДИНОЙ БОКОВОЙ ПАНЕЛИ -->
+
+<!-- MAIN CONTENT -->
+
+<main class="kiosk-app__content">
+
+<!-- HERO -->
+
+<header class="hero-banner">
+
+<div class="hero-banner__controls">
+
+<button class="btn-exit" onclick="showToast('Сессия завершена')">
+
+Выход
+
+</button>
+
+<div class="user-avatar">А</div>
+
+</div>
+
+<div class="hero-title">
+
+<h1>МЕРОПРИЯТИЯ TOP</h1>
+
+<p>Жизнь академии за пределами учебных аудиторий</p>
+
+</div>
+
+</header>
+
+<!-- PAGE -->
+
+<div class="page-container">
+
+<div class="page-heading">
+
+<div>
+
+<h2><i class="fa-regular fa-calendar-days" style="color:#38bdf8;margin-right:9px"></i>Мероприятия академии</h2>
+
+<p>Следи за событиями, участвуй и создавай новые впечатления</p>
+
+</div>
+
+<div class="events-count">
+
+<i class="fa-solid fa-calendar-check"></i>
+
+<span id="eventCount">3 мероприятия</span>
+
+</div>
+
+</div>
+
+<!-- FILTERS -->
+
+<div class="events-toolbar">
+
+<div class="filter-buttons">
+
+<button class="filter-btn active" data-filter="all">
+
+Все мероприятия
+
+</button>
+
+<button class="filter-btn" data-filter="education">
+
+Образование
+
+</button>
+
+<button class="filter-btn" data-filter="sport">
+
+Спорт
+
+</button>
+
+<button class="filter-btn" data-filter="travel">
+
+Поездки
+
+</button>
+
+</div>
+
+<div class="search-box">
+
+<i class="fa-solid fa-magnifying-glass"></i>
+
+<input
+
+type="text"
+
+id="eventSearch"
+
+placeholder="Поиск мероприятий..."
+
+>
+
+</div>
+
+</div>
+
+<!-- FEATURED -->
+
+<section class="featured-event" style="display:none">
+<!-- здесь находится будуйщее событие -->
+ 
+</section>
+
+<!-- EVENT CARDS -->
+
+<h3 class="section-title">
+
+<i class="fa-solid fa-layer-group"></i>
+
+Все мероприятия
+
+</h3>
+
+<div class="events-grid" id="eventsGrid">
+<!-- здесь будут отображаться карточки мероприятий -->
+</div>
+
+<div class="empty-state" id="emptyState">
+
+<i class="fa-regular fa-calendar-xmark"></i>
+
+<h3>Мероприятия не найдены</h3>
+
+<p>Попробуй изменить поисковый запрос или категорию.</p>
+
+</div>
+
+</div>
+
+<!-- DOCK -->
+
+<footer class="floating-dock">
+
+<a class="dock-btn" href="../Home.html" title="Главная">
+
+<i class="fa-solid fa-house"></i>
+
+</a>
+
+<a class="dock-btn dock-btn--active" href="Ivent.html" title="Мероприятия">
+
+<i class="fa-regular fa-calendar-days"></i>
+
+</a>
+
+<a class="dock-btn" href="Map.html" title="Карта колледжа">
+
+<i class="fa-solid fa-map-location-dot"></i>
+
+</a>
+
+<button class="dock-btn" type="button" title="Связаться с куратором" onclick="showToast('Куратор группы П-21: +7 (800) 100-00-99')">
+
+<i class="fa-solid fa-phone"></i>
+
+</button>
+
+</footer>
+
+</main>
+
+</div>
+
+<!-- EVENT MODAL -->
+
+<div class="modal-overlay" id="eventModal" onclick="closeModal(event)">
+
+<div class="modal-window" onclick="event.stopPropagation()">
+
+<button class="modal-close" onclick="closeModal()">
+
+&times;
+
+</button>
+
+<h2 id="modalTitle">Название мероприятия</h2>
+
+<p id="modalDescription"></p>
+
+<div class="modal-info">
+
+<span>
+
+<i class="fa-regular fa-calendar"></i>
+
+<b id="modalDate"></b>
+
+</span>
+
+<span>
+
+<i class="fa-regular fa-clock"></i>
+
+<b id="modalTime"></b>
+
+</span>
+
+<span>
+
+<i class="fa-solid fa-location-dot"></i>
+
+<b id="modalPlace"></b>
+
+</span>
+
+</div>
+
+</div>
+
+</div>
+
+    <script src="../scripts/api/config.js" defer></script>
+    <script src="../scripts/utils/utils.js" defer></script>
+    <script src="../scripts/ui/ui.js" defer></script>
+    <script src="../scripts/api/api.js" defer></script>
+<script src="../scripts/pages/events.js" defer></script>
+
+</body>
+
+</html>

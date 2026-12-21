@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Авторизация</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: Arial, sans-serif; }
+        body {
+            min-height: 100vh; display: flex; justify-content: center; align-items: center;
+            background: #193262; color: #fff; padding: 20px;
+        }
+        .auth-container {
+            width: 100%; max-width: 420px; padding: 40px;
+            background: #1a1f2c; border: 1px solid #2b3243;
+            border-radius: 18px; box-shadow: 0 20px 60px #0006;
+        }
+        .logo { text-align: center; font-size: 27px; font-weight: bold; margin-bottom: 12px; color: #7c9cff; }
+        h1 { text-align: center; font-size: 25px; margin-bottom: 10px; }
+        .subtitle { text-align: center; color: #929bad; font-size: 14px; margin-bottom: 30px; }
+        .form-group { margin-bottom: 20px; }
+        label { display: block; margin-bottom: 8px; font-size: 14px; color: #cbd2e0; }
+        input {
+            width: 100%; padding: 14px; border: 1px solid #353d50; border-radius: 9px;
+            background: #111621; color: white; outline: none; font-size: 15px; transition: .2s;
+        }
+        input:focus { border-color: #7c9cff; box-shadow: 0 0 0 3px #7c9cff20; }
+        .password-wrapper { position: relative; }
+        .password-wrapper input { padding-right: 75px; }
+        .toggle-password {
+            position: absolute; right: 13px; top: 50%; transform: translateY(-50%);
+            background: none; border: none; color: #929bad; cursor: pointer; font-size: 13px;
+        }
+        .login-button {
+            width: 100%; padding: 15px; border: none; border-radius: 9px;
+            background: #6689f5; color: white; font-size: 16px; font-weight: bold;
+            cursor: pointer; transition: .2s; margin-top: 5px;
+        }
+        .login-button:hover { background: #5275df; transform: translateY(-1px); }
+        .footer { text-align: center; margin-top: 25px; color: #929bad; font-size: 14px; }
+        .footer a { color: #7c9cff; text-decoration: none; margin-left: 4px; }
+        .footer a:hover { text-decoration: underline; }
+        .back-link { display: block; text-align: center; margin-top: 22px; color: #929bad; text-decoration: none; font-size: 13px; }
+        .back-link:hover { color: white; }
+        @media (max-width: 480px) { .auth-container { padding: 30px 22px; } }
+    </style>
+</head>
+<body>
+    <main class="auth-container">
+        <div class="logo">MapDrive TOP</div>
+        <h1>Добро пожаловать</h1>
+        <p class="subtitle">Войдите в свою учётную запись</p>
+        <form id="loginForm">
+            <div class="form-group">
+                <label for="login">Логин или электронная почта</label>
+                <input type="text" id="login" name="login" placeholder="Введите логин"
+                       autocomplete="username" required>
+            </div>
+            <div class="form-group">
+                <label for="password">Пароль</label>
+                <div class="password-wrapper">
+                    <input type="password" id="password" name="password"
+                           placeholder="Введите пароль" autocomplete="current-password" required>
+                    <button type="button" class="toggle-password" id="togglePassword">Показать</button>
+                </div>
+            </div>
+            <button type="submit" class="login-button"><a href="Home.html"></a>
+                Войти
+             </button>
+        </form>
+        <div class="footer">Нет аккаунта? Обратись к администрации</div>
+        <a href="../Home.html" class="back-link">← Вернуться на главную</a>
+    </main>
+    <script>
+        const password = document.getElementById('password');
+        const toggle = document.getElementById('togglePassword');
+
+        toggle.addEventListener('click', () => {
+            const hidden = password.type === 'password';
+            password.type = hidden ? 'text' : 'password';
+            toggle.textContent = hidden ? 'Скрыть' : 'Показать';
+        });
+
+       document.getElementById('loginForm'.addEventListener('sumbit', async (event) => {
+        event.preventDefault();
+
+        const login = document.getElementById('login').value.trim();
+        const password = document.getElementById('password').value;
+        const button = document.querySelector('.login-button');
+
+        let errorElement = document.getElementById('loginError');
+
+        if (!errorElement){
+            errorElement = document.createElement('p');
+            errorElement.id = 'loginError';
+            errorElement.style.cssText = 'color: #fff6b6b; font-size: 13px; margin: 0 0 15px; text-aling:center;';
+            document.getElementById('loginFrom').insertBefore(
+                errorElement,
+                button
+            );
+        }
+
+        errorElement.textContent = '';
+        button.disabled = true;
+        button.textContent = 'Вход...';
+
+        try {
+            const responce = await fetch(
+                'http://localhost:8080/api/v1/auth/login',
+                {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        login: login,
+                        password: password 
+                    })
+                }
+            );
+
+            const data = await responce.json();
+
+            if (!responce.ok){
+                throw new Error(
+                    data.api_error?.message || 'Неверный логин или пароль'
+                );
+            }
+
+            localStorage.setItem('access_token', data.access_token);
+            localStorage.setItem('refresh_token', data.refresh_token);
+
+            window.localtion.herf = '../Home.html';
+        } catch (error){
+            errorElement.textContent = 
+                        error.massage === 'Failed to fetch'
+                        ? 'Не удалось подключится к серверу'
+                        : error.message;
+            button.disabled = false;
+            button.textContent = 'Войти';
+        }
+        
+       }));
+
+
+       ///loginForm Что происходит теперь
+       /*
+       1 Пользователь вводит логи и парол
+       2 Страница отпраляет их на Го бекенд
+       3 бекенд проверяет пароль через свою систему авторизации
+       4 если пароль не верный пользователь не идет дальше а остается на окне входа
+       5 если пароль верный токены сохраняются в localStorage после чего отрывается Home
+       */
+    </script>
+
+<script src="scripts/api/config.js"></script>
+  <script src="scripts/core/auth.js"></script>
+  <script src="scripts/api/http.js"></script>
+  <script src="scripts/api/auth.api.js"></script>
+
+</body>
+</html>

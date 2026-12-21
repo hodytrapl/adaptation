@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#091224">
+    <title>Вопрос-ответ | Компьютерная Академия TOP</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <link rel="stylesheet" href="../styles/root.css">
+    <link rel="stylesheet" href="../styles/pages/faq.css">
+</head>
+
+<body>
+    <div class="kiosk-app">
+        <aside class="site-sidebar">
+            <div class="site-sidebar__brand">
+                <a href="../Home.html" class="site-sidebar__logo">
+                    <span class="site-sidebar__logo-text">top</span>
+                    <span class="site-sidebar__logo-corner"></span>
+                </a>
+                <div class="site-sidebar__subtitle">Компьютерная<br>Академия</div>
+            </div>
+
+            <nav class="site-sidebar__nav">
+                <a href="../Home.html" class="site-sidebar__link">
+                    <i class="fa-solid fa-house"></i>
+                    <span>Главная</span>
+                </a>
+
+                <a href="Map.html" class="site-sidebar__link">
+                    <i class="fa-solid fa-map-location-dot"></i>
+                    <span>Карта колледжа</span>
+                </a>
+
+                <a href="Ivent.html" class="site-sidebar__link">
+                    <i class="fa-solid fa-calendar-days"></i>
+                    <span>Мероприятия</span>
+                </a>
+
+                <a href="Otzv.html" class="site-sidebar__link">
+                    <i class="fa-solid fa-comments"></i>
+                    <span>Отзывы и предложения</span>
+                </a>
+
+                <a href="faq.html" class="site-sidebar__link is-active">
+                    <i class="fa-solid fa-circle-question"></i>
+                    <span>Вопрос-ответ</span>
+                </a>
+
+                <a href="teachers.html" class="site-sidebar__link">
+                    <i class="fa-solid fa-chalkboard-user"></i>
+                    <span>Преподаватели</span>
+                </a>
+            </nav>
+
+            <div class="site-sidebar__footer">
+                Компьютерная академия TOP<br>
+                Информационный портал колледжа
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="hero-banner">
+                <div class="hero-controls">
+                    <button class="btn-exit" type="button" onclick="window.location.href='../Home.html'">
+                        <i class="fa-solid fa-arrow-left"></i>
+                        На главную
+                    </button>
+                    <div class="user-avatar">T</div>
+                </div>
+
+                <div class="hero-title">
+                    <div class="hero-eyebrow">Помощь студентам</div>
+                    <h1>Вопрос-ответ</h1>
+                    <p>Ответы на популярные вопросы об обучении, расписании, преподавателях и жизни академии.</p>
+                </div>
+            </header>
+
+            <div class="page-container">
+                <section class="intro-card">
+                    <div class="intro-icon">
+                        <i class="fa-solid fa-lightbulb"></i>
+                    </div>
+                    <div>
+                        <h2>Не нашли нужный ответ?</h2>
+                        <p>Выберите интересующую категорию или воспользуйтесь поиском по вопросам.</p>
+                    </div>
+                </section>
+
+                <div class="faq-toolbar">
+                    <h2>Часто задаваемые вопросы</h2>
+
+                    <label class="faq-search">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input
+                            type="search"
+                            id="faqSearch"
+                            placeholder="Поиск по вопросам..."
+                            autocomplete="off"
+                        >
+                    </label>
+                </div>
+
+                <div class="faq-layout">
+                    <aside class="faq-categories">
+                        <div class="faq-categories__title">Категории</div>
+
+                        <button class="category-button is-active" type="button" data-category="all">
+                            <i class="fa-solid fa-layer-group"></i>
+                            Все вопросы
+                        </button>
+                        <div id="faqCategories"></div>
+                    </aside>
+
+                    <section>
+                        <div class="faq-list" id="faqList">
+                            <!-- Сюда JS вставит FAQ-элементы из GET /api/v1/qa/faq -->
+                        </div>
+
+                        <div class="faq-empty" id="faqEmpty" hidden>
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <p>По вашему запросу ничего не найдено.<br>Попробуйте изменить поисковый запрос или выбрать другую категорию.</p>
+                        </div>
+                    </section>
+                </div>
+
+                <section class="contact-card">
+                    <div class="contact-card__text">
+                        <h3>Остались вопросы?</h3>
+                        <p>Если вы не нашли нужную информацию, обратитесь к куратору группы или администрации академии.</p>
+                    </div>
+                    <div class="contact-card__icon">
+                        <i class="fa-solid fa-headset"></i>
+                    </div>
+                </section>
+
+                <footer class="page-footer">
+                    © Компьютерная академия TOP. Информационный портал колледжа.
+                </footer>
+            </div>
+        </main>
+    </div>
+
+    <script src="../scripts/api/config.js" defer></script>
+    <script src="../scripts/utils/utils.js" defer></script>
+    <script src="../scripts/ui/ui.js" defer></script>
+    <script src="../scripts/api/api.js" defer></script>
+    <script src="../scripts/pages/faq.js" defer></script>
+</body>
+</html>

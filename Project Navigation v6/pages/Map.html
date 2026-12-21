@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ru">
+ <head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+  <meta content="#091224" name="theme-color"/>
+  <title>
+   Карта колледжа | Академия TOP
+  </title>
+  <link href="https://fonts.googleapis.com" rel="preconnect"/>
+  <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet"/>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet"/>
+  <link href="../styles/root.css" rel="stylesheet"/>
+  <link href="../styles/pages/map.css" rel="stylesheet"/>
+ </head>
+ <body>
+  <div aria-live="polite" class="toast-msg" id="toastNotification" role="status">
+  </div>
+  <div class="kiosk-app">
+   <!-- ЕДИНАЯ БОКОВАЯ ПАНЕЛЬ -->
+   <aside class="site-sidebar">
+    <div class="site-sidebar__brand">
+     <a aria-label="На главную TOP" class="site-sidebar__logo" href="../Home.html">
+      <span class="site-sidebar__logo-text">
+       top
+      </span>
+      <span class="site-sidebar__logo-corner">
+      </span>
+     </a>
+      <div class="brand-logo__subtitle">
+      MapDrive
+      <br/>
+      Навигация
+     </div>
+    </div>
+    <nav aria-label="Основная навигация" class="site-sidebar__nav">
+     <a class="site-sidebar__link" href="../Home.html">
+      <i aria-hidden="true" class="fa-solid fa-house">
+      </i>
+      <span>
+       Главная
+      </span>
+     </a>
+     <a aria-current="page" class="site-sidebar__link is-active" href="Map.html">
+      <i aria-hidden="true" class="fa-solid fa-map-location-dot">
+      </i>
+      <span>
+       Карта колледжа
+      </span>
+     </a>
+     
+     <a class="site-sidebar__link" href="Otzv.html">
+      <i aria-hidden="true" class="fa-solid fa-comments">
+      </i>
+      <span>
+       Отзывы и предложения
+      </span>
+     </a>
+    
+    
+    </nav>
+    <div class="site-sidebar__footer">
+     Информационный терминал
+     <br/>
+      TOP College
+     <br/>
+     © 2027
+    </div>
+   </aside>
+   <!-- КОНЕЦ ЕДИНОЙ БОКОВОЙ ПАНЕЛИ -->
+   <main class="kiosk-app__content">
+    <header class="hero-banner">
+     <div class="hero-banner__controls">
+      <button class="btn-exit" onclick="showToast('Сессия завершена')" type="button">
+       Выход
+      </button>
+      <div class="user-avatar" title="Профиль студента">
+       А
+      </div>
+     </div>
+     <div class="hero-banner__title">
+      <div class="hero-banner__eyebrow">
+       Навигация по зданию
+      </div>
+      <h1>
+       MapDrive - Карта колледжа
+      </h1>
+      <p>
+       Выбери этаж и найди нужную аудиторию
+      </p>
+     </div>
+    </header>
+    <div class="page-container">
+     <section class="page-heading">
+      <div>
+       <h2>
+        План этажей
+       </h2>
+       <p id="mapSummary">
+        Актуальный статус помещений на выбранном этаже
+       </p>
+      </div>
+     </section>
+     <div class="map-workspace">
+      <section class="map-board">
+       <div class="map-toolbar">
+        <div class="floor-tabs" id="floorTabs">
+         <button aria-pressed="true" class="floor-tab is-active" data-floor="2" type="button">
+          2 этаж
+         </button>
+         <button aria-pressed="false" class="floor-tab" data-floor="3" type="button">
+          3 этаж
+         </button>
+        </div>
+        <div class="map-legend">
+         <div class="legend-item">
+          <span class="legend-dot legend-dot--free">
+          </span>
+          Свободно
+         </div>
+         <div class="legend-item">
+          <span class="legend-dot legend-dot--busy">
+          </span>
+          Занято
+         </div>
+        </div>
+       </div>
+       <div aria-label="Схема этажа колледжа" class="floor-plan floor-plan--blueprint" id="floorPlan">
+       </div>
+      </section>
+      <aside class="room-card">
+       <div class="room-card__eyebrow" id="roomEyebrow">
+        2 этаж
+       </div>
+       <h3 id="roomTitle">
+        Выберите аудиторию
+       </h3>
+       <p id="roomText">
+        Нажмите на аудиторию на плане, чтобы посмотреть или изменить её статус.
+       </p>
+       <div class="room-card__status" hidden="" id="roomStatus">
+       </div>
+      </aside>
+     </div>
+    </div>
+   </main>
+  </div>
+  <script defer="" src="../scripts/api/config.js">
+  </script>
+  <script defer="" src="../scripts/utils/utils.js">
+  </script>
+  <script defer="" src="../scripts/ui/ui.js">
+  </script>
+  <script defer="" src="../scripts/api/api.js">
+  </script>
+  <script>
+   (() => {
+  const plan = document.getElementById('floorPlan');
+  const tabs = [...document.querySelectorAll('#floorTabs .floor-tab')];
+  const eyebrow = document.getElementById('roomEyebrow');
+  const title = document.getElementById('roomTitle');
+  const text = document.getElementById('roomText');
+  const statusBox = document.getElementById('roomStatus');
+  const statuses = {};
+  let currentFloor = 2;
+
+  // Порядковая нумерация сквозная: 2 этаж — 01–07, 3 этаж — 08–15.
+  const floorData = {
+    2: {
+      range: 'Аудитории 01–07',
+      rooms: [
+        { id:'01', side:'left', pos:'room-a', desc:'Верхняя аудитория левого крыла' },
+        { id:'02', side:'left', pos:'room-b', desc:'Средняя аудитория левого крыла' },
+        { id:'03', side:'left', pos:'room-c', desc:'Нижняя аудитория левого крыла' },
+        { id:'04', side:'right', pos:'room-d', desc:'Верхняя аудитория правого крыла' },
+        { id:'05', side:'right', pos:'room-e', desc:'Аудитория правого крыла' },
+        { id:'06', side:'right', pos:'room-f', desc:'Аудитория правого крыла' },
+        { id:'07', side:'right', pos:'room-g', desc:'Большая аудитория правого крыла' }
+      ],
+      service: ['С/У', 'С/У']
+    },
+    3: {
+      range: 'Аудитории 08–15',
+      rooms: [
+        { id:'08', side:'left', pos:'room-a', desc:'Верхняя аудитория левого крыла' },
+        { id:'09', side:'left', pos:'room-b', desc:'Вторая аудитория левого крыла' },
+        { id:'10', side:'left', pos:'room-c', desc:'Третья аудитория левого крыла' },
+        { id:'11', side:'left', pos:'room-d', desc:'Нижняя аудитория левого крыла' },
+        { id:'12', side:'right', pos:'room-e', desc:'Верхняя аудитория правого крыла' },
+        { id:'13', side:'right', pos:'room-f', desc:'Средняя аудитория правого крыла' },
+        { id:'14', side:'right', pos:'room-g', desc:'Нижняя аудитория правого крыла' },
+        { id:'15', side:'right', pos:'room-h', desc:'Большая аудитория правого крыла' }
+      ],
+      service: ['С/У', 'С/У', 'С/У']
+    }
+  };
+
+  function showRoom(room) {
+    const busy = !!statuses[room.id];
+    eyebrow.textContent = currentFloor + ' этаж';
+    title.textContent = 'Аудитория ' + room.id;
+    text.textContent = room.desc + '. Нажмите на статус ниже, чтобы изменить его.';
+    statusBox.hidden = false;
+    statusBox.textContent = busy ? 'Занята' : 'Свободна';
+    statusBox.className = 'room-card__status ' + (busy ? 'is-busy' : 'is-free');
+
+    const oldActions = document.getElementById('roomStatusActions');
+    if (oldActions) oldActions.remove();
+    const actions = document.createElement('div');
+    actions.id = 'roomStatusActions';
+    actions.className = 'room-status-actions';
+    actions.innerHTML = `
+      <button type="button" class="status-button status-button--free">Свободна</button>
+      <button type="button" class="status-button status-button--busy">Занята</button>`;
+    actions.querySelector('.status-button--free').addEventListener('click', () => {
+      statuses[room.id] = false; renderFloor(); showRoom(room);
+    });
+    actions.querySelector('.status-button--busy').addEventListener('click', () => {
+      statuses[room.id] = true; renderFloor(); showRoom(room);
+    });
+    statusBox.after(actions);
+  }
+
+  function roomButton(room) {
+    const button = document.createElement('button');
+    const busy = !!statuses[room.id];
+    button.type = 'button';
+    button.className = 'plan-room ' + room.pos + (busy ? ' is-busy' : '');
+    button.innerHTML = `<span class="plan-room__status"></span>
+      <strong>${room.id}</strong><small>Аудитория</small>
+      <span class="plan-room__desks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>`;
+    button.addEventListener('click', () => showRoom(room));
+    return button;
+  }
+
+  function renderFloor() {
+    const data = floorData[currentFloor];
+    plan.innerHTML = '';
+    plan.dataset.floor = String(currentFloor);
+
+    const left = document.createElement('div');
+    left.className = 'plan-side plan-side--left';
+    const corridor = document.createElement('div');
+    corridor.className = 'plan-corridor';
+    corridor.innerHTML = '<span>ЦЕНТРАЛЬНЫЙ КОРИДОР</span>';
+    const right = document.createElement('div');
+    right.className = 'plan-side plan-side--right';
+
+    data.rooms.filter(r => r.side === 'left').forEach(r => left.appendChild(roomButton(r)));
+    data.rooms.filter(r => r.side === 'right').forEach(r => right.appendChild(roomButton(r)));
+
+    const utilities = document.createElement('div');
+    utilities.className = 'plan-utilities';
+    data.service.forEach((label, i) => {
+      const item = document.createElement('div');
+      item.className = 'plan-utility';
+      item.textContent = label;
+      utilities.appendChild(item);
+    });
+    right.prepend(utilities);
+
+    plan.append(left, corridor, right);
+    document.getElementById('mapSummary').textContent =
+      `${currentFloor} этаж · ${data.range} · нажмите на аудиторию для просмотра статуса`;
+    tabs.forEach(tab => {
+      const active = Number(tab.dataset.floor) === currentFloor;
+      tab.classList.toggle('is-active', active);
+      tab.setAttribute('aria-pressed', String(active));
+    });
+    eyebrow.textContent = currentFloor + ' этаж';
+    title.textContent = 'Выберите аудиторию';
+    text.textContent = 'Нажмите на аудиторию на плане, чтобы посмотреть или изменить её статус.';
+    statusBox.hidden = true;
+    const actions = document.getElementById('roomStatusActions');
+    if (actions) actions.remove();
+  }
+
+  tabs.forEach(tab => tab.addEventListener('click', () => {
+    currentFloor = Number(tab.dataset.floor);
+    renderFloor();
+  }));
+  renderFloor();
+})();
+  </script>
+ </body>
+</html>
+

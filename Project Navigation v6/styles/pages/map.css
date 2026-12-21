@@ -1,0 +1,360 @@
+/* ==== MAP (File 4) ==== */
+
+/* Hero для map */
+.hero-banner {
+  min-height: 245px;
+  display: flex; align-items: flex-end; padding: 38px 42px;
+  background: linear-gradient(115deg, #10264b 0%, #24558c 55%, #102044 100%);
+}
+.hero-banner::before {
+  content: "";
+  position: absolute; top: -100px; right: 8%;
+  width: 55%; height: 330px;
+  border: 1px solid rgba(255,255,255,.12);
+  background: rgba(255,255,255,.035);
+  transform: skewX(-22deg);
+  box-shadow: 0 0 0 24px rgba(255,255,255,.025),
+              0 0 0 48px rgba(255,255,255,.02);
+}
+.hero-banner::after {
+  content: "";
+  position: absolute; inset: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0, transparent 110px,
+    rgba(255,255,255,.035) 111px, transparent 112px
+  );
+  pointer-events: none;
+}
+.hero-banner__title {
+  position: absolute; left: 40px; bottom: 31px; z-index: 1;
+}
+.hero-banner__eyebrow {
+  margin-bottom: 10px;
+  color: #bfdbfe; font-size: 11px;
+  font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase;
+}
+.hero-banner__title h1 {
+  font-size: clamp(25px, 3vw, 34px);
+  font-weight: 900; line-height: 1.15;
+}
+.hero-banner__title p {
+  margin-top: 9px; color: #dbeafe;
+  font-size: 13px; line-height: 1.5;
+}
+
+.page-container { width: 100%; max-width: 1500px; margin: 0 auto; padding: 25px; }
+.page-heading {
+  display: flex; justify-content: space-between; align-items: flex-end;
+  gap: 18px; margin-bottom: 18px;
+}
+.page-heading h2 { font-size: 19px; font-weight: 800; }
+.page-heading p  { margin-top: 6px; color: var(--color-text-muted); font-size: 12px; line-height: 1.5; }
+
+/* Workspace карты */
+.map-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(260px, 0.72fr);
+  gap: 16px; align-items: stretch;
+}
+.map-board, .room-card, .rooms-board {
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+.map-board, .room-card { padding: 18px; }
+
+.map-toolbar {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; flex-wrap: wrap; margin-bottom: 14px;
+}
+.floor-tabs, .map-legend, .legend-item { display: flex; align-items: center; }
+.floor-tabs { gap: 8px; flex-wrap: wrap; }
+.floor-tab {
+  padding: 8px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-family: inherit; font-size: 12px; font-weight: 700;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+.floor-tab:hover { border-color: var(--color-accent-sky); color: #ffffff; }
+.floor-tab.is-active {
+  background: var(--color-accent-blue);
+  border-color: var(--color-accent-blue);
+  color: #ffffff;
+}
+.map-legend { gap: 14px; color: var(--color-text-muted); font-size: 12px; font-weight: 600; }
+.legend-item { gap: 6px; }
+.legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+.legend-dot--free { background: var(--color-status-green); }
+.legend-dot--busy { background: var(--color-status-red); }
+
+.floor-plan {
+  min-height: 340px;
+  display: grid;
+  grid-template-columns: 1fr 14px 1fr 28px;
+  gap: 8px; padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: #0b152b;
+}
+.room-column { display: flex; flex-direction: column; gap: 8px; }
+.room-box {
+  width: 100%;
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 12px;
+  font-family: inherit;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: #111e3b;
+  color: #ffffff; cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+.room-box:hover,
+.room-box.is-selected,
+.room-row:hover,
+.room-row.is-selected {
+  border-color: var(--color-accent-sky);
+  background: #172a53;
+}
+.room-box__indicator, .room-row__dot {
+  width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%;
+}
+.room-box__indicator--free, .room-row__dot--free {
+  background: var(--color-status-green);
+  box-shadow: 0 0 6px rgba(34,197,94,.6);
+}
+.room-box__indicator--busy, .room-row__dot--busy {
+  background: var(--color-status-red);
+  box-shadow: 0 0 6px rgba(239,68,68,.6);
+}
+.room-box__title { font-size: 12px; font-weight: 700; }
+.room-box--large { flex: 1; justify-content: center; min-height: 140px; }
+.floor-hallway { border-radius: 4px; background: rgba(35,53,93,.35); }
+.elevator-column {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: #0f1c3a;
+}
+.elevator-column span {
+  width: 5px; height: 5px; border-radius: 50%;
+  background: var(--color-text-dim);
+}
+
+/* Карточка комнаты */
+.room-card { display: flex; flex-direction: column; }
+.room-card__eyebrow {
+  margin-bottom: 10px;
+  color: var(--color-accent-sky);
+  font-size: 11px; font-weight: 800;
+  letter-spacing: 1.2px; text-transform: uppercase;
+}
+.room-card h3 { margin-bottom: 10px; font-size: 22px; font-weight: 800; }
+.room-card p  { color: var(--color-text-muted); font-size: 13px; line-height: 1.6; }
+.room-card__status {
+  align-self: flex-start;
+  margin-top: 18px;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  font-size: 12px; font-weight: 700;
+}
+.room-card__status.is-free {
+  color: #86efac;
+  border-color: rgba(34,197,94,.5);
+  background: rgba(34,197,94,.12);
+}
+.room-card__status.is-busy {
+  color: #fca5a5;
+  border-color: rgba(239,68,68,.5);
+  background: rgba(239,68,68,.12);
+}
+
+/* Список комнат */
+.rooms-board { margin-top: 16px; padding: 18px; }
+.rooms-board h3 { margin-bottom: 12px; font-size: 15px; font-weight: 800; }
+.rooms-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.room-row {
+  width: 100%;
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-card-alt);
+  color: #ffffff; font-family: inherit;
+  text-align: left; cursor: pointer;
+}
+.room-row__name  { flex: 1; font-size: 13px; font-weight: 700; }
+.room-row__state { color: var(--color-text-muted); font-size: 11px; font-weight: 600; }
+
+/* Map адаптив */
+@media (max-width: 1000px) {
+  .page-container { padding: 20px; }
+  .map-workspace, .rooms-list { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .hero-banner { min-height: 215px; }
+  .hero-banner__title { left: 24px; bottom: 25px; }
+}
+@media (max-width: 560px) {
+  .hero-banner { min-height: 190px; }
+  .hero-banner__controls { top: 13px; right: 13px; gap: 8px; }
+  .btn-exit { padding: 7px 12px; font-size: 11px; }
+  .user-avatar { width: 32px; height: 32px; }
+  .hero-banner__title { left: 17px; right: 12px; bottom: 20px; }
+  .hero-banner__title p { max-width: 270px; font-size: 11px; }
+  .page-container { padding: 14px 12px; }
+  .page-heading { align-items: flex-start; }
+  .page-heading h2 { font-size: 16px; }
+}
+
+/* Схематичный план этажей по приложенным чертежам */
+.map-workspace {
+  display: block;
+}
+.map-board {
+  width: 100%;
+}
+.floor-plan--blueprint {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 58px minmax(0, 1fr);
+  gap: 10px;
+  min-height: 620px;
+  padding: 18px;
+  background-color: #e8e4d8;
+  background-image:
+    linear-gradient(rgba(40, 45, 50, .045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(40, 45, 50, .045) 1px, transparent 1px);
+  background-size: 20px 20px;
+  border: 3px solid #6f6b61;
+  border-radius: 4px;
+}
+.plan-side {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+  border: 2px solid #4d4a43;
+  background: #f5f2e9;
+}
+.plan-side--left .plan-room,
+.plan-side--right .plan-room {
+  flex: 1;
+}
+.plan-room {
+  position: relative;
+  min-height: 75px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  border: 1.5px solid #68645b;
+  border-radius: 0;
+  background: rgba(250,248,240,.92);
+  color: #242424;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background .15s, box-shadow .15s;
+}
+.plan-room:hover {
+  background: #dcebdc;
+  box-shadow: inset 0 0 0 2px #3b8c5a;
+}
+.plan-room.is-busy { background: #f2dddd; }
+.plan-room strong { font-size: 17px; font-weight: 900; }
+.plan-room small { font-size: 10px; font-weight: 700; color: #555; }
+.plan-room__status {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #22a35a;
+}
+.plan-room.is-busy .plan-room__status { background: #d33b3b; }
+.plan-room__desks {
+  display: flex;
+  gap: 5px;
+  margin-top: 6px;
+}
+.plan-room__desks i {
+  width: 13px;
+  height: 8px;
+  border: 1px solid #969187;
+  background: #e2dfd5;
+}
+.plan-corridor {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-left: 2px dashed #8a857a;
+  border-right: 2px dashed #8a857a;
+  background: #dedbd1;
+  writing-mode: vertical-rl;
+}
+.plan-corridor span {
+  color: #5e5a52;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  transform: rotate(180deg);
+}
+.plan-utilities {
+  display: flex;
+  min-height: 65px;
+  border-bottom: 2px solid #68645b;
+}
+.plan-utility {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  border-right: 1px solid #8a857a;
+  color: #555148;
+  font-size: 10px;
+  font-weight: 800;
+}
+.room-status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.room-status-actions .status-button {
+  padding: 9px 13px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  color: #fff;
+  background: var(--color-bg-card-alt);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.room-status-actions .status-button--free { border-color: #269b59; }
+.room-status-actions .status-button--busy { border-color: #c43b3b; }
+.room-card__status.is-free { color: #86efac; }
+.room-card__status.is-busy { color: #fca5a5; }
+@media (max-width: 850px) {
+  .floor-plan--blueprint {
+    grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr);
+    min-height: 520px;
+    padding: 8px;
+    gap: 5px;
+  }
+  .plan-room strong { font-size: 14px; }
+  .plan-room small { font-size: 9px; }
+  .plan-corridor span { font-size: 8px; }
+}
+@media (max-width: 560px) {
+  .map-board, .room-card { padding: 12px; }
+  .floor-plan--blueprint { min-height: 460px; }
+  .plan-room { min-height: 60px; }
+  .plan-room__desks i { width: 8px; }
+}
