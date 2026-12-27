@@ -121,10 +121,8 @@ func main() {
 
 	//reviews
 	reviewsStore := reviews.NewStore(db)
-	reviewsSvc := reviews.NewService(reviewsStore, notify.NewReviewsAdapter(notifySvc))
+	reviewsSvc := reviews.NewService(reviewsStore)
 	reviewsHandler := reviews.NewHandler(reviewsSvc, authSvc)
-	// фоновый воркер: раз в час переводит "new" старше 5 дней в "in_progress"
-	go reviewsSvc.RunStaleWatcher(appCtx, time.Hour, 5*24*time.Hour)
 
 	//events
 	// eventsStore := events.NewStore(db)

@@ -29,7 +29,7 @@ func newFakeStore() *fakeStore {
 		logins:    map[string]bool{},
 		passwords: map[int64]string{},
 		roles: []Role{
-			{ID: 1, Name: "super_admin", Scopes: []string{"*:*"}},
+			{ID: 1, Name: "super-admin", Scopes: []string{"*:*"}},
 			{ID: 2, Name: "admin", Scopes: []string{"feedback:admin"}},
 			{ID: 5, Name: "client", Scopes: []string{"feedback:write"}},
 		},

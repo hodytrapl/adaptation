@@ -128,6 +128,9 @@ func (s *Service) ChangeStatus(ctx context.Context, id, newStatusID int64, claim
 	if err := authorizeTransition(cur, newStatusID, claims); err != nil {
 		return nil, err
 	}
+	if cur.StatusID == StatusNew && newStatusID == StatusInProgress {
+		return nil, ErrInvalidStatusChange // только через /assign
+	}
 	return s.store.UpdateStatus(ctx, id, cur.StatusID, newStatusID, claims.UserID)
 }
 
@@ -193,6 +196,9 @@ func (s *Service) Assign(ctx context.Context, feedbackID, moderatorID, actorID i
 	// 1. Проверяем, что модератор существует и у него нужная роль.
 	mod, err := s.store.GetUserForAssign(ctx, moderatorID)
 	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return nil, ErrModeratorNotFound
+		}
 		return nil, err
 	}
 	if mod == nil || mod.Role != "moderator" {

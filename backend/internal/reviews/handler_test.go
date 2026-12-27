@@ -21,17 +21,15 @@ import (
 // fakeStore — in-memory реализация Store.
 // Позволяет тестировать service+handler без Postgres/Docker.
 type fakeStore struct {
-	mu       sync.Mutex
-	nextID   int64
-	items    map[int64]*Review
-	users    map[int64]*UserForAssign
-	notified map[int64]bool
+	mu     sync.Mutex
+	nextID int64
+	items  map[int64]*Review
 }
 
 var superClaims = &authz.Claims{UserID: 1, Role: "super-admin", Scopes: []string{"*:*"}}
-var adminClaims = &authz.Claims{UserID: 2, Role: "admin", Scopes: []string{"feedback:admin"}}
-var moderatorClaims = &authz.Claims{UserID: 3, Role: "moderator", Scopes: []string{"feedback:read", "feedback:write"}}
-var moderator2Claims = &authz.Claims{UserID: 4, Role: "moderator", Scopes: []string{"feedback:read", "feedback:write"}}
+var adminClaims = &authz.Claims{UserID: 2, Role: "admin", Scopes: []string{"reviews:admin"}}
+var moderatorClaims = &authz.Claims{UserID: 3, Role: "moderator", Scopes: []string{"reviews:read", "reviews:write"}}
+var feedbackOnlyClaims = &authz.Claims{UserID: 4, Role: "moderator", Scopes: []string{"feedback:write"}}
 
 type noopVerifier struct {
 	claims *authz.Claims
@@ -47,7 +45,7 @@ func (v noopVerifier) VerifyAccess(string) (*authz.Claims, error) {
 func setupRouterWithClaims(t *testing.T, claims *authz.Claims) (http.Handler, *fakeStore) {
 	t.Helper()
 	store := newFakeStore()
-	svc := NewService(store, nil)
+	svc := NewService(store)
 	verifier := noopVerifier{claims: claims}
 	h := NewHandler(svc, verifier)
 	root := chi.NewRouter()
@@ -56,17 +54,7 @@ func setupRouterWithClaims(t *testing.T, claims *authz.Claims) (http.Handler, *f
 }
 
 func newFakeStore() *fakeStore {
-	return &fakeStore{
-		nextID: 1,
-		items:  make(map[int64]*Review),
-		users: map[int64]*UserForAssign{
-			1: {ID: 1, Name: "Главный Администратор", Role: "super-admin"},
-			2: {ID: 2, Name: "Админ Тестов", Role: "admin"},
-			3: {ID: 3, Name: "Модератор Тестов", Role: "moderator"},
-			4: {ID: 4, Name: "Модератор Второй", Role: "moderator"},
-		},
-		notified: make(map[int64]bool),
-	}
+	return &fakeStore{nextID: 1, items: make(map[int64]*Review)}
 }
 
 func (f *fakeStore) Create(_ context.Context, r *Review) (*Review, error) {
@@ -149,8 +137,8 @@ func (f *fakeStore) UpdateStatus(_ context.Context, id, expectedStatusID, newSta
 	cp.StatusID = newStatusID
 	if newStatusID == StatusResolved || newStatusID == StatusRejected {
 		now := time.Now()
-		cp.ResolvedAt = &now
-		cp.ResolvedBy = &actorID
+		cp.ModeratedAt = &now
+		cp.ModeratedBy = &actorID
 	}
 	f.items[id] = &cp
 	return &cp, nil
@@ -162,28 +150,13 @@ func (f *fakeStore) Delete(_ context.Context, id int64) error {
 		return ErrNotFound
 	}
 	delete(f.items, id)
-	delete(f.notified, id)
 	return nil
-}
-
-func (f *fakeStore) FindStale(_ context.Context, threshold time.Duration) ([]Review, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	cutoff := time.Now().Add(-threshold)
-	var out []Review
-	for _, r := range f.items {
-		if r.StatusID == StatusNew && r.CreatedAt.Before(cutoff) {
-			cp := *r
-			out = append(out, cp)
-		}
-	}
-	return out, nil
 }
 
 func setupTestRouter(t *testing.T) http.Handler {
 	t.Helper()
 
-	svc := NewService(newFakeStore(), nil)
+	svc := NewService(newFakeStore())
 	handler := NewHandler(svc, noopVerifier{})
 
 	// Router() локальный (без префикса), поэтому в тестах монтируем
@@ -213,7 +186,7 @@ func TestCreateReview(t *testing.T) {
 	}{
 		{
 			name:     "success",
-			payload:  `{"key_id":1,"sender_id":1,"title":"Test","description":"desc"}`,
+			payload:  `{"key_id":1,"sender_id":1,"rating":4.5,"title":"Test","description":"desc"}`,
 			expected: http.StatusCreated,
 		},
 		{
@@ -227,8 +200,23 @@ func TestCreateReview(t *testing.T) {
 			expected: http.StatusBadRequest,
 		},
 		{
+			name:     "missing rating",
+			payload:  `{"key_id":1,"sender_id":1,"title":"T"}`,
+			expected: http.StatusBadRequest,
+		},
+		{
+			name:     "rating out of range",
+			payload:  `{"key_id":1,"sender_id":1,"title":"T","rating":6}`,
+			expected: http.StatusBadRequest,
+		},
+		{
+			name:     "rating wrong step",
+			payload:  `{"key_id":1,"sender_id":1,"title":"T","rating":4.3}`,
+			expected: http.StatusBadRequest,
+		},
+		{
 			name:     "unknown field",
-			payload:  `{"key_id":1,"sender_id":1,"title":"T","bogus":"x"}`,
+			payload:  `{"key_id":1,"sender_id":1,"rating":4.5,"title":"T","bogus":"x"}`,
 			expected: http.StatusBadRequest,
 		},
 	}
@@ -255,171 +243,56 @@ func TestCreateReview(t *testing.T) {
 	}
 }
 
-func TestChangeStatus_RBAC(t *testing.T) {
+func TestModeration(t *testing.T) {
 	cases := []struct {
-		name          string
-		claims        *authz.Claims
-		startStatus   int64
-		startAssignee *int64 // nil = не назначен
-		targetStatus  int64
-		wantCode      int
+		name     string
+		claims   *authz.Claims
+		from, to int64
+		want     int
 	}{
-		// New → InProgress через /status: НЕ через /assign — должно быть запрещено.
-		// Ниже — два варианта в зависимости от того, запретил ли ты
-		// New → InProgress через /status вообще (см. «важный нюанс»).
-
-		{
-			name:         "moderator: New → InProgress forbidden",
-			claims:       moderatorClaims,
-			startStatus:  StatusNew,
-			targetStatus: StatusInProgress,
-			wantCode:     http.StatusForbidden,
-		},
-		{
-			name:         "admin: New → InProgress via /status forbidden (use /assign)",
-			claims:       adminClaims,
-			startStatus:  StatusNew,
-			targetStatus: StatusInProgress,
-			wantCode:     http.StatusConflict, // ErrInvalidStatusChange
-		},
-
-		// New → Rejected: только admin/super-admin.
-		{
-			name:         "moderator: New → Rejected forbidden",
-			claims:       moderatorClaims,
-			startStatus:  StatusNew,
-			targetStatus: StatusRejected,
-			wantCode:     http.StatusForbidden,
-		},
-		{
-			name:         "admin: New → Rejected OK",
-			claims:       adminClaims,
-			startStatus:  StatusNew,
-			targetStatus: StatusRejected,
-			wantCode:     http.StatusOK,
-		},
-		{
-			name:         "super-admin: New → Rejected OK",
-			claims:       superClaims,
-			startStatus:  StatusNew,
-			targetStatus: StatusRejected,
-			wantCode:     http.StatusOK,
-		},
-
-		// InProgress → Resolved: только назначенный или super-admin.
-		{
-			name:          "assignee moderator: InProgress → Resolved OK",
-			claims:        moderatorClaims,
-			startStatus:   StatusInProgress,
-			startAssignee: ptr(moderatorClaims.UserID),
-			targetStatus:  StatusResolved,
-			wantCode:      http.StatusOK,
-		},
-		{
-			name:          "other moderator: InProgress → Resolved forbidden",
-			claims:        moderator2Claims,
-			startStatus:   StatusInProgress,
-			startAssignee: ptr(moderatorClaims.UserID),
-			targetStatus:  StatusResolved,
-			wantCode:      http.StatusForbidden,
-		},
-		{
-			name:          "admin: InProgress → Resolved forbidden (not assignee)",
-			claims:        adminClaims,
-			startStatus:   StatusInProgress,
-			startAssignee: ptr(moderatorClaims.UserID),
-			targetStatus:  StatusResolved,
-			wantCode:      http.StatusForbidden,
-		},
-		{
-			name:          "super-admin: InProgress → Resolved OK",
-			claims:        superClaims,
-			startStatus:   StatusInProgress,
-			startAssignee: ptr(moderatorClaims.UserID),
-			targetStatus:  StatusResolved,
-			wantCode:      http.StatusOK,
-		},
-
-		// InProgress → Rejected: те же правила.
-		{
-			name:          "assignee moderator: InProgress → Rejected OK",
-			claims:        moderatorClaims,
-			startStatus:   StatusInProgress,
-			startAssignee: ptr(moderatorClaims.UserID),
-			targetStatus:  StatusRejected,
-			wantCode:      http.StatusOK,
-		},
-		{
-			name:          "other moderator: InProgress → Rejected forbidden",
-			claims:        moderator2Claims,
-			startStatus:   StatusInProgress,
-			startAssignee: ptr(moderatorClaims.UserID),
-			targetStatus:  StatusRejected,
-			wantCode:      http.StatusForbidden,
-		},
-
-		// Терминальные статусы — 409.
-		{
-			name:          "Resolved → InProgress invalid",
-			claims:        superClaims,
-			startStatus:   StatusResolved,
-			startAssignee: ptr(moderatorClaims.UserID),
-			targetStatus:  StatusInProgress,
-			wantCode:      http.StatusConflict,
-		},
-		{
-			name:          "Rejected → InProgress invalid",
-			claims:        superClaims,
-			startStatus:   StatusRejected,
-			startAssignee: ptr(moderatorClaims.UserID),
-			targetStatus:  StatusInProgress,
-			wantCode:      http.StatusConflict,
-		},
+		{"moderator approves", moderatorClaims, StatusNew, StatusResolved, http.StatusOK},
+		{"moderator takes", moderatorClaims, StatusNew, StatusInProgress, http.StatusOK},
+		{"admin rejects", adminClaims, StatusInProgress, StatusRejected, http.StatusOK},
+		{"super-admin approves", superClaims, StatusNew, StatusResolved, http.StatusOK},
+		{"no reviews scope", feedbackOnlyClaims, StatusNew, StatusResolved, http.StatusForbidden},
+		{"resolved is final", superClaims, StatusResolved, StatusRejected, http.StatusConflict},
+		{"rejected is final", superClaims, StatusRejected, StatusResolved, http.StatusConflict},
 	}
-
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			router, store := setupRouterWithClaims(t, tc.claims)
+			created, _ := store.Create(context.Background(), &Review{StatusID: tc.from})
 
-			// Готовим отзыв в нужном статусе
-			r := &Review{
-				KeyID: 1, SenderID: 100, Title: "T", StatusID: tc.startStatus,
-			}
-			if tc.startAssignee != nil {
-				id := *tc.startAssignee
-				r.AssigneeID = &id
-				now := time.Now().Add(-time.Hour)
-				r.AssignedAt = &now
-			}
-			created, err := store.Create(context.Background(), r)
-			if err != nil {
-				t.Fatalf("setup: %v", err)
-			}
-
-			body := fmt.Sprintf(`{"status_id":%d}`, tc.targetStatus)
 			rec := doJSON(t, router, http.MethodPost,
-				fmt.Sprintf("/api/v1/reviews/%d/status", created.ID), body)
-
-			if rec.Code != tc.wantCode {
-				t.Errorf("want %d, got %d; body=%s", tc.wantCode, rec.Code, rec.Body.String())
+				fmt.Sprintf("/api/v1/reviews/%d/status", created.ID),
+				fmt.Sprintf(`{"status_id":%d}`, tc.to))
+			if rec.Code != tc.want {
+				t.Fatalf("want %d, got %d: %s", tc.want, rec.Code, rec.Body.String())
+			}
+			if tc.want != http.StatusOK {
+				return
+			}
+			var got Review
+			_ = json.NewDecoder(rec.Body).Decode(&got)
+			final := tc.to == StatusResolved || tc.to == StatusRejected
+			if (got.ModeratedBy != nil) != final || (got.ModeratedAt != nil) != final {
+				t.Errorf("moderated fields: final=%v, got %+v", final, got)
 			}
 		})
 	}
 }
 
-func ptr[T any](v T) *T { return &v }
-
 func TestList(t *testing.T) {
-	router := setupTestRouter(t)
+	router, _ := setupRouterWithClaims(t, moderatorClaims)
 	for i := 0; i < 3; i++ {
 		rec := doJSON(t, router, http.MethodPost, "/api/v1/reviews",
-			fmt.Sprintf(`{"key_id":%d,"sender_id":1,"title":"T%d"}`, i+1, i+1))
+			fmt.Sprintf(`{"key_id":%d,"sender_id":1,"rating":4.5,"title":"T%d"}`, i+1, i+1))
 		if rec.Code != http.StatusCreated {
 			t.Fatalf("setup item %d: %d %s", i, rec.Code, rec.Body.String())
 		}
 	}
 
-	rec := doJSON(t, router, http.MethodGet, "/api/v1/reviews?limit=2", "")
+	rec := doJSON(t, router, http.MethodGet, "/api/v1/reviews/moderation?limit=2", "")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("list: %d %s", rec.Code, rec.Body.String())
 	}
@@ -432,77 +305,6 @@ func TestList(t *testing.T) {
 	}
 	if len(page.Items) != 2 {
 		t.Errorf("expected 2 items (limit), got %d", len(page.Items))
-	}
-}
-
-func TestAssign(t *testing.T) {
-	// 1. admin на New → 200, assignee_id установлен
-	router, store := setupRouterWithClaims(t, adminClaims)
-	created, _ := store.Create(context.Background(), &Review{
-		KeyID: 1, SenderID: 100, Title: "T", StatusID: StatusNew,
-	})
-
-	rec := doJSON(t, router, http.MethodPost,
-		fmt.Sprintf("/api/v1/reviews/%d/assign", created.ID),
-		`{"moderator_id":3}`)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("want 200, got %d: %s", rec.Code, rec.Body.String())
-	}
-	var got Review
-	_ = json.NewDecoder(rec.Body).Decode(&got)
-	if got.AssigneeID == nil || *got.AssigneeID != 3 {
-		t.Errorf("assignee not set: %+v", got.AssigneeID)
-	}
-	if got.StatusID != StatusInProgress {
-		t.Errorf("status should be InProgress, got %d", got.StatusID)
-	}
-
-	// 2. moderator → 403 (нет feedback:admin на middleware)
-	routerM, storeM := setupRouterWithClaims(t, moderatorClaims)
-	c2, _ := storeM.Create(context.Background(), &Review{
-		KeyID: 1, SenderID: 100, Title: "T", StatusID: StatusNew,
-	})
-	rec = doJSON(t, routerM, http.MethodPost,
-		fmt.Sprintf("/api/v1/reviews/%d/assign", c2.ID),
-		`{"moderator_id":3}`)
-	if rec.Code != http.StatusForbidden {
-		t.Errorf("moderator assign: want 403, got %d", rec.Code)
-	}
-
-	// 3. admin на несуществующего пользователя → 400 invalid_moderator
-	routerA2, storeA2 := setupRouterWithClaims(t, adminClaims)
-	c3, _ := storeA2.Create(context.Background(), &Review{
-		KeyID: 1, SenderID: 100, Title: "T", StatusID: StatusNew,
-	})
-	rec = doJSON(t, routerA2, http.MethodPost,
-		fmt.Sprintf("/api/v1/reviews/%d/assign", c3.ID),
-		`{"moderator_id":999}`)
-	if rec.Code != http.StatusBadRequest {
-		t.Errorf("unknown moderator: want 400, got %d: %s", rec.Code, rec.Body.String())
-	}
-
-	// 4. admin на пользователя с ролью admin → 400 (не moderator)
-	routerA3, storeA3 := setupRouterWithClaims(t, adminClaims)
-	c4, _ := storeA3.Create(context.Background(), &Review{
-		KeyID: 1, SenderID: 100, Title: "T", StatusID: StatusNew,
-	})
-	rec = doJSON(t, routerA3, http.MethodPost,
-		fmt.Sprintf("/api/v1/reviews/%d/assign", c4.ID),
-		`{"moderator_id":2}`) // UserID=2 = admin
-	if rec.Code != http.StatusBadRequest {
-		t.Errorf("admin as moderator: want 400, got %d: %s", rec.Code, rec.Body.String())
-	}
-
-	// 5. повторный assign (уже InProgress) → 409
-	routerA4, storeA4 := setupRouterWithClaims(t, adminClaims)
-	c5, _ := storeA4.Create(context.Background(), &Review{
-		KeyID: 1, SenderID: 100, Title: "T", StatusID: StatusInProgress,
-	})
-	rec = doJSON(t, routerA4, http.MethodPost,
-		fmt.Sprintf("/api/v1/reviews/%d/assign", c5.ID),
-		`{"moderator_id":3}`)
-	if rec.Code != http.StatusConflict {
-		t.Errorf("assign InProgress: want 409, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
 
@@ -557,98 +359,24 @@ func TestUpdateStatus_CAS_RealRace(t *testing.T) {
 	}
 }
 
-func TestResolvedFields(t *testing.T) {
-	// 1. Assignee approves — resolved_at/resolved_by заполнены
-	router, store := setupRouterWithClaims(t, moderatorClaims)
-	id := moderatorClaims.UserID
-	now := time.Now()
-	created, _ := store.Create(context.Background(), &Review{
-		KeyID: 1, SenderID: 100, Title: "T",
-		StatusID: StatusInProgress, AssigneeID: &id, AssignedAt: &now,
-	})
-
-	rec := doJSON(t, router, http.MethodPost,
-		fmt.Sprintf("/api/v1/reviews/%d/status", created.ID),
-		`{"status_id":3}`)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("want 200, got %d: %s", rec.Code, rec.Body.String())
-	}
-	var got Review
-	_ = json.NewDecoder(rec.Body).Decode(&got)
-	if got.ResolvedAt == nil {
-		t.Error("resolved_at should be set")
-	}
-	if got.ResolvedBy == nil || *got.ResolvedBy != moderatorClaims.UserID {
-		t.Errorf("resolved_by should be %d, got %v", moderatorClaims.UserID, got.ResolvedBy)
-	}
-
-	// 2. Assign — resolved_at остаётся nil
-	routerA, storeA := setupRouterWithClaims(t, adminClaims)
-	createdA, _ := storeA.Create(context.Background(), &Review{
-		KeyID: 1, SenderID: 100, Title: "T", StatusID: StatusNew,
-	})
-	rec = doJSON(t, routerA, http.MethodPost,
-		fmt.Sprintf("/api/v1/reviews/%d/assign", createdA.ID),
-		`{"moderator_id":3}`)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("assign: %d", rec.Code)
-	}
-	var gotA Review
-	_ = json.NewDecoder(rec.Body).Decode(&gotA)
-	if gotA.ResolvedAt != nil {
-		t.Errorf("resolved_at should be nil after assign, got %v", gotA.ResolvedAt)
-	}
-}
-
-func (f *fakeStore) GetUserForAssign(_ context.Context, userID int64) (*UserForAssign, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	u, ok := f.users[userID]
-	if !ok {
-		return nil, ErrNotFound
-	}
-	cp := *u
-	return &cp, nil
-}
-
-func (f *fakeStore) ListModerators(_ context.Context) ([]ModeratorDTO, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	var out []ModeratorDTO
-	for _, u := range f.users {
-		if u.Role == "moderator" {
-			out = append(out, ModeratorDTO{ID: u.ID, Name: u.Name})
+func TestList_PublicOnlyApproved(t *testing.T) {
+	router, store := setupRouterWithClaims(t, nil) // без авторизации
+	for _, status := range []int64{StatusNew, StatusInProgress, StatusResolved, StatusRejected} {
+		if _, err := store.Create(context.Background(), &Review{StatusID: status}); err != nil {
+			t.Fatal(err)
 		}
 	}
-	return out, nil
-}
 
-func (f *fakeStore) Assign(_ context.Context, reviewID, moderatorID int64) (*Review, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	r, ok := f.items[reviewID]
-	if !ok {
-		return nil, ErrNotFound
+	// даже если клиент просит новые, получает только одобренные
+	rec := doJSON(t, router, http.MethodGet, "/api/v1/reviews?status_id=1", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("list: %d %s", rec.Code, rec.Body.String())
 	}
-	if r.StatusID != StatusNew {
-		return nil, ErrInvalidStatusChange
+	var page ListResponse
+	if err := json.NewDecoder(rec.Body).Decode(&page); err != nil {
+		t.Fatal(err)
 	}
-	cp := *r
-	cp.StatusID = StatusInProgress
-	cp.AssigneeID = &moderatorID
-	now := time.Now()
-	cp.AssignedAt = &now
-	f.items[reviewID] = &cp
-	delete(f.notified, reviewID)
-	return &cp, nil
-}
-
-func (f *fakeStore) MarkNotified(_ context.Context, id int64) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if _, ok := f.items[id]; !ok {
-		return nil
+	if page.Total != 1 || len(page.Items) != 1 || page.Items[0].StatusID != StatusResolved {
+		t.Errorf("want only approved, got %+v", page)
 	}
-	f.notified[id] = true
-	return nil
 }

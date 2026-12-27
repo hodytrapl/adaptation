@@ -42,9 +42,9 @@ INSERT INTO scopes (name, module, action) VALUES
 
     ('users:read','users','read'),
     ('users:write','users','write'),
-    ('users:admin','users','admin')
+    ('users:admin','users','admin'),
     -- qa: только super-admin (через '*:*'): ответы, FAQ, категории
-    ('qa:manage','qa','manage'),
+    ('qa:manage','qa','manage')
 ON CONFLICT (name) DO NOTHING;
 
 COMMIT;

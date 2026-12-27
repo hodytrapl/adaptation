@@ -1,4 +1,4 @@
-// Package reviews — модуль «Отзывы и предложения».
+// Package reviews — модуль «Отзывы»: оценка 1.0–5.0 и модерация.
 //
 // HTTP-слой (handler), бизнес-логика (service), хранение в PostgreSQL (storage).
 package reviews
@@ -14,17 +14,14 @@ const (
 	StatusRejected   int64 = 4
 )
 
-// StatusTransitions — state machine смены статуса.
-// Ключ — текущий статус, значение — допустимые следующие.
+// StatusTransitions — модерация отзыва.
 //
-//	new         → in_progress | rejected
-//	in_progress → resolved    | rejected
-//	resolved / rejected / closed — терминальные
+//	new         → in_progress | resolved | rejected
+//	in_progress → resolved (одобрен) | rejected
+//	resolved / rejected — терминальные
 var StatusTransitions = map[int64][]int64{
-	StatusNew:        {StatusInProgress, StatusRejected},
+	StatusNew:        {StatusInProgress, StatusResolved, StatusRejected},
 	StatusInProgress: {StatusResolved, StatusRejected},
-	StatusResolved:   {},
-	StatusRejected:   {},
 }
 
 // CanTransition проверяет, разрешён ли переход from → to.
@@ -47,13 +44,12 @@ type Review struct {
 	SenderID    int64      `json:"sender_id"`
 	SenderName  string     `json:"sender_name"`
 	Title       string     `json:"title"`
+	Rating      float64    `json:"rating"`
 	Description string     `json:"description"`
 	StatusID    int64      `json:"status_id"`
 	CreatedAt   time.Time  `json:"created_at"`
-	AssigneeID  *int64     `json:"assignee_id,omitempty"`
-	AssignedAt  *time.Time `json:"assigned_at,omitempty"`
-	ResolvedAt  *time.Time `json:"resolved_at,omitempty"`
-	ResolvedBy  *int64     `json:"resolved_by,omitempty"`
+	ModeratedBy *int64     `json:"moderated_by,omitempty"`
+	ModeratedAt *time.Time `json:"moderated_at,omitempty"`
 }
 
 // CreateReviewRequest — DTO для POST /api/v1/reviews.
@@ -62,10 +58,12 @@ type Review struct {
 // (r.Context() → claims.sub), а из тела запроса удалить.
 // Сейчас оставлен в теле, чтобы можно было тестировать до auth.
 type CreateReviewRequest struct {
-	KeyID       int64  `json:"key_id"      validate:"required,min=1"`
-	SenderID    int64  `json:"sender_id"   validate:"required,min=1"`
-	Title       string `json:"title"       validate:"required,max=500"`
-	Description string `json:"description" validate:"max=5000"`
+	KeyID    int64  `json:"key_id"      validate:"required,min=1"`
+	SenderID int64  `json:"sender_id"   validate:"required,min=1"`
+	Title    string `json:"title"       validate:"required,max=500"`
+	// Rating — от 1.0 до 5.0 с шагом 0.5 (шаг проверяет сервис).
+	Rating      float64 `json:"rating"      validate:"required,min=1,max=5"`
+	Description string  `json:"description" validate:"max=5000"`
 }
 
 // UpdateReviewRequest — DTO для PATCH /api/v1/reviews/{id}.
@@ -94,15 +92,4 @@ type ListResponse struct {
 	Total  int      `json:"total"`
 	Limit  int      `json:"limit"`
 	Offset int      `json:"offset"`
-}
-
-type AssignReviewRequest struct {
-	ModeratorID int64 `json:"moderator_id" validate:"required,min=1"`
-}
-
-// ModeratorDTO — минимальная проекция модератора для селекта назначения.
-// Не User целиком: фронту нужны только id и name.
-type ModeratorDTO struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
 }

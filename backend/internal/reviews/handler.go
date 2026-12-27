@@ -46,21 +46,15 @@ func (h *Handler) Router() http.Handler {
 	r.Get("/", h.list)
 	r.Post("/", h.create)
 
-	// Защищённые: модератор/admin с feedback:write
+	// Модерация: reviews:write (reviews:admin и *:* тоже подходят).
 	r.Group(func(r chi.Router) {
 		r.Use(appMiddleware.AuthMiddleware(h.authVerifier))
-		r.Use(appMiddleware.RequireScope("feedback:write"))
+		r.Use(appMiddleware.RequireScope("reviews:write"))
 		r.Get("/{id}", h.get)
+		r.Get("/moderation", h.listModeration)
 		r.Patch("/{id}", h.update)
 		r.Delete("/{id}", h.delete)
 		r.Post("/{id}/status", h.changeStatus)
-	})
-
-	r.Group(func(r chi.Router) {
-		r.Use(appMiddleware.AuthMiddleware(h.authVerifier))
-		r.Use(appMiddleware.RequireScope("feedback:admin"))
-		r.Get("/moderators", h.listModerators)
-		r.Post("/{id}/assign", h.assign)
 	})
 
 	return r
@@ -93,6 +87,11 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 
 	created, err := h.svc.Create(ctx, req)
 	if err != nil {
+		if errors.Is(err, ErrInvalidRating) {
+			appMiddleware.WriteError(w, r, http.StatusBadRequest, "validation_error",
+				"Rating must be a multiple of 0.5", nil)
+			return
+		}
 		if h.handleContextError(w, r, err) {
 			return
 		}
@@ -139,7 +138,7 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(rv)
 }
 
-// ListReviews godoc
+// writeListReviews godoc
 // @Summary      Список отзывов
 // @Tags         reviews
 // @Produce      json
@@ -150,7 +149,7 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 // @Success      200  {object}  reviews.ListResponse
 // @Failure      500  {object}  middleware.ErrorResponse
 // @Router       /reviews [get]
-func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) writeList(w http.ResponseWriter, r *http.Request,fetch func(context.Context, ListFilter) (*ListResponse, error)) {
 	ctx := r.Context()
 	filter := ListFilter{}
 
@@ -175,7 +174,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	page, err := h.svc.List(ctx, filter)
+	page, err := fetch(ctx, filter)
 	if err != nil {
 		if h.handleContextError(w, r, err) {
 			return
@@ -185,6 +184,14 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = json.NewEncoder(w).Encode(page)
+}
+
+func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
+	h.writeList(w, r, h.svc.List)
+}
+
+func (h *Handler) listModeration(w http.ResponseWriter, r *http.Request) {
+	h.writeList(w, r, h.svc.ListModeration)
 }
 
 // UpdateReview godoc
@@ -326,99 +333,6 @@ func (h *Handler) changeStatus(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(updated)
 }
 
-// AssignReview godoc
-// @Summary      Назначить модератора и перевести отзыв в работу
-// @Tags         reviews
-// @Accept       json
-// @Produce      json
-// @Security     BearerAuth
-// @Param        id       path      int                        true  "ID отзыва"
-// @Param        request  body      reviews.AssignReviewRequest true  "ID модератора"
-// @Success      200      {object}  reviews.Review
-// @Failure      400      {object}  middleware.ErrorResponse
-// @Failure      401      {object}  middleware.ErrorResponse
-// @Failure      403      {object}  middleware.ErrorResponse
-// @Failure      404      {object}  middleware.ErrorResponse
-// @Failure      409      {object}  middleware.ErrorResponse  "Отзыв не в статусе New"
-// @Failure      500      {object}  middleware.ErrorResponse
-// @Router       /reviews/{id}/assign [post]
-func (h *Handler) assign(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-
-	id, ok := h.parseID(w, r)
-	if !ok {
-		return
-	}
-
-	var req AssignReviewRequest
-	if err := decodeJSONStrict(r, &req); err != nil {
-		h.writeDecodeError(w, r, err)
-		return
-	}
-	if err := h.validate.Struct(req); err != nil {
-		appMiddleware.WriteError(w, r, http.StatusBadRequest, "validation_error",
-			"Validation failed", validationDetails(err))
-		return
-	}
-
-	claims, _ := authz.ClaimsFrom(ctx)
-
-	updated, err := h.svc.Assign(ctx, id, req.ModeratorID, claims.UserID)
-	if err != nil {
-		if h.handleServiceError(w, r, err) {
-			return
-		}
-		if errors.Is(err, ErrInvalidStatusChange) {
-			appMiddleware.WriteError(w, r, http.StatusConflict, "invalid_transition",
-				"Review must be in status New", nil)
-			return
-		}
-		if errors.Is(err, ErrModeratorNotFound) {
-			appMiddleware.WriteError(w, r, http.StatusBadRequest, "invalid_moderator",
-				"Moderator not found or role mismatch", nil)
-			return
-		}
-		if errors.Is(err, ErrNotFound) {
-			appMiddleware.WriteError(w, r, http.StatusNotFound, "not_found",
-				"Review not found", nil)
-			return
-		}
-		log.Printf("request_id=%s assign review error: %v",
-			appMiddleware.GetRequestID(ctx), err)
-		appMiddleware.WriteError(w, r, http.StatusInternalServerError, "internal",
-			"Failed to assign review", nil)
-		return
-	}
-	_ = json.NewEncoder(w).Encode(updated)
-}
-
-// ListModerators godoc
-// @Summary      Список модераторов
-// @Description  Возвращает пользователей с ролью moderator для селекта назначения.
-// @Tags         reviews
-// @Produce      json
-// @Security     BearerAuth
-// @Success      200  {array}   reviews.ModeratorDTO
-// @Failure      401  {object}  middleware.ErrorResponse
-// @Failure      403  {object}  middleware.ErrorResponse
-// @Failure      500  {object}  middleware.ErrorResponse
-// @Router       /reviews/moderators [get]
-func (h *Handler) listModerators(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	mods, err := h.svc.ListModerators(ctx)
-	if err != nil {
-		log.Printf("request_id=%s list moderators error: %v",
-			appMiddleware.GetRequestID(ctx), err)
-		appMiddleware.WriteError(w, r, http.StatusInternalServerError, "internal",
-			"Failed to list moderators", nil)
-		return
-	}
-	if mods == nil {
-		mods = []ModeratorDTO{}
-	}
-	_ = json.NewEncoder(w).Encode(mods)
-}
-
 // ---- helpers ----
 
 func (h *Handler) parseID(w http.ResponseWriter, r *http.Request) (int64, bool) {
@@ -439,19 +353,9 @@ func (h *Handler) handleServiceError(w http.ResponseWriter, r *http.Request, err
 		appMiddleware.WriteError(w, r, http.StatusNotFound, "not_found", "Review not found", nil)
 		return true
 	}
-	if errors.Is(err, ErrForbidden) {
-		appMiddleware.WriteError(w, r, http.StatusForbidden, "forbidden",
-			"Insufficient permissions for this action", nil)
-		return true
-	}
 	if errors.Is(err, ErrConcurrentModification) {
 		appMiddleware.WriteError(w, r, http.StatusConflict, "conflict",
 			"Review was modified concurrently", nil)
-		return true
-	}
-	if errors.Is(err, ErrModeratorNotFound) {
-		appMiddleware.WriteError(w, r, http.StatusBadRequest, "invalid_moderator",
-			"Moderator not found or role mismatch", nil)
 		return true
 	}
 	return false
