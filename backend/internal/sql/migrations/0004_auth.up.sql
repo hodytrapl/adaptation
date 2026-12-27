@@ -14,8 +14,8 @@ INSERT INTO roles (name, scopes) VALUES
         'teachers:read','teachers:write',
         'events:read','events:write'
     ]),
-    ('client',      ARRAY['feedback:read','feedback:write','reviews:read','reviews:write','map:read','teachers:read','events:read']),
-    ('teacher',     ARRAY['feedback:read','feedback:write','reviews:read','reviews:write','map:read','teachers:read','events:read'])
+    ('client',      ARRAY['feedback:read','reviews:read','map:read','teachers:read','events:read']),
+    ('teacher',     ARRAY['feedback:read','reviews:read','map:read','teachers:read','events:read'])
 ON CONFLICT (name) DO UPDATE SET scopes = EXCLUDED.scopes;
 
 -- 2) Refresh-токены. Храним SHA-256 hash, не сам токен.

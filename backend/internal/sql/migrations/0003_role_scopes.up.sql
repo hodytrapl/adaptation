@@ -32,6 +32,7 @@ INSERT INTO scopes (name, module, action) VALUES
     ('map:write','map','write'),
     ('map:admin','map','admin'),
 
+
     ('teachers:read','teachers','read'),
     ('teachers:write','teachers','write'),
     ('teachers:admin','teachers','admin'),

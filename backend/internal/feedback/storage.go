@@ -121,7 +121,7 @@ func scanFeedbackWithSender(row interface{ Scan(...any) error }, f *Feedback) er
 
 func (s *pgStore) Create(ctx context.Context, f *Feedback) (*Feedback, error) {
 	const q = `
-		INSERT INTO feedbacks (key_id, sender_id, title, description, status_id)
+		INSERT INTO feedback (key_id, sender_id, title, description, status_id)
 		VALUES ($1, $2, $3, $4, $5)
 		RETURNING ` + feedbackColumnsRaw
 
@@ -138,7 +138,7 @@ func (s *pgStore) Create(ctx context.Context, f *Feedback) (*Feedback, error) {
 func (s *pgStore) GetByID(ctx context.Context, id int64) (*Feedback, error) {
 	const q = `
         SELECT ` + feedbackColumnsWithSender + `
-        FROM feedbacks fb
+        FROM feedback fb
         LEFT JOIN users u ON u.id = fb.sender_id
         WHERE fb.id = $1
     `
@@ -178,9 +178,9 @@ func (s *pgStore) List(ctx context.Context, f ListFilter) ([]Feedback, int, erro
 	}
 
 	var total int
-	countQ := "SELECT count(*) FROM feedbacks fb " + where
+	countQ := "SELECT count(*) FROM feedback fb " + where
 	if err := s.db.QueryRowContext(ctx, countQ, args...).Scan(&total); err != nil {
-		return nil, 0, fmt.Errorf("count feedbacks: %w", err)
+		return nil, 0, fmt.Errorf("count feedback: %w", err)
 	}
 
 	limit := f.Limit
@@ -194,7 +194,7 @@ func (s *pgStore) List(ctx context.Context, f ListFilter) ([]Feedback, int, erro
 
 	dataQ := fmt.Sprintf(`
         SELECT `+feedbackColumnsWithSender+`
-        FROM feedbacks fb
+        FROM feedback fb
         LEFT JOIN users u ON u.id = fb.sender_id
         %s
         ORDER BY fb.created_at DESC, fb.id DESC
@@ -204,7 +204,7 @@ func (s *pgStore) List(ctx context.Context, f ListFilter) ([]Feedback, int, erro
 
 	rows, err := s.db.QueryContext(ctx, dataQ, args...)
 	if err != nil {
-		return nil, 0, fmt.Errorf("list feedbacks: %w", err)
+		return nil, 0, fmt.Errorf("list feedback: %w", err)
 	}
 	defer rows.Close()
 
@@ -224,7 +224,7 @@ func (s *pgStore) List(ctx context.Context, f ListFilter) ([]Feedback, int, erro
 
 func (s *pgStore) Update(ctx context.Context, f *Feedback) (*Feedback, error) {
 	const q = `
-		UPDATE feedbacks
+		UPDATE feedback
 		SET title = $1, description = $2
 		WHERE id = $3
 		RETURNING ` + feedbackColumnsRaw
@@ -249,7 +249,7 @@ func (s *pgStore) UpdateStatus(ctx context.Context, id, expectedStatusID, newSta
 	)
 	if newStatusID == StatusResolved || newStatusID == StatusRejected {
 		q = `
-            UPDATE feedbacks
+            UPDATE feedback
             SET status_id   = $1,
                 resolved_at = now(),
                 resolved_by = $4
@@ -258,7 +258,7 @@ func (s *pgStore) UpdateStatus(ctx context.Context, id, expectedStatusID, newSta
 		args = []any{newStatusID, id, expectedStatusID, actorID}
 	} else {
 		q = `
-            UPDATE feedbacks
+            UPDATE feedback
             SET status_id = $1
             WHERE id = $2 AND status_id = $3
             RETURNING ` + feedbackColumnsRaw
@@ -280,7 +280,7 @@ func (s *pgStore) UpdateStatus(ctx context.Context, id, expectedStatusID, newSta
 }
 
 func (s *pgStore) Delete(ctx context.Context, id int64) error {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM feedbacks WHERE id = $1`, id)
+	res, err := s.db.ExecContext(ctx, `DELETE FROM feedback WHERE id = $1`, id)
 	if err != nil {
 		return fmt.Errorf("delete feedback: %w", err)
 	}
@@ -303,7 +303,7 @@ func (s *pgStore) FindStale(ctx context.Context, threshold time.Duration) ([]Fee
 	cutoff := time.Now().Add(-threshold)
 	const q = `
         SELECT ` + feedbackColumnsWithSender + `
-        FROM feedbacks fb
+        FROM feedback fb
         LEFT JOIN users u ON u.id = fb.sender_id
         WHERE fb.status_id = $1
           AND fb.created_at < $2
@@ -349,7 +349,7 @@ func (s *pgStore) Assign(ctx context.Context, feedbackID, moderatorID int64) (*F
 	// CAS: WHERE id = $1 AND status_id = StatusNew.
 	// Если кто-то параллельно перевёл предложение — RowsAffected = 0 → ErrInvalidStatusChange.
 	const q = `
-        UPDATE feedbacks
+        UPDATE feedback
         SET status_id   = $1,
             assignee_id = $2,
             assigned_at = now(),
@@ -400,7 +400,7 @@ func (s *pgStore) ListModerators(ctx context.Context) ([]ModeratorDTO, error) {
 }
 
 func (s *pgStore) MarkNotified(ctx context.Context, id int64) error {
-	const q = `UPDATE feedbacks SET notified_at = now() WHERE id = $1 AND notified_at IS NULL`
+	const q = `UPDATE feedback SET notified_at = now() WHERE id = $1 AND notified_at IS NULL`
 	res, err := s.db.ExecContext(ctx, q, id)
 	if err != nil {
 		return fmt.Errorf("mark notified: %w", err)
