@@ -17,6 +17,7 @@ import (
 	"task-manager/internal/config"
 
 	// "task-manager/internal/events"
+	"task-manager/internal/feedback"
 	"task-manager/internal/middleware"
 	"task-manager/internal/notify"
 	"task-manager/internal/qa"
@@ -112,6 +113,12 @@ func main() {
 	notifySvc := notify.NewService(notifyStore)
 	notifyHandler := notify.NewHandler(notifySvc, authSvc)
 
+	feedbackStore := feedback.NewStore(db)
+	feedbackSvc := feedback.NewService(feedbackStore, notify.NewFeedbackAdapter(notifySvc))
+	feedbackHandler := feedback.NewHandler(feedbackSvc, authSvc)
+	// фоновый воркер: раз в час переводит "new" старше 5 дней в "in_progress"
+	go feedbackSvc.RunStaleWatcher(appCtx, time.Hour, 5*24*time.Hour)
+
 	//reviews
 	reviewsStore := reviews.NewStore(db)
 	reviewsSvc := reviews.NewService(reviewsStore, notify.NewReviewsAdapter(notifySvc))
@@ -146,6 +153,7 @@ func main() {
 
 	r := buildRouter(
 		authHandler, authSvc,
+		feedbackHandler,
 		reviewsHandler, //eventsHandler,
 		roomsHandler, teachersHandler,
 		qaHandler, notifyHandler,
@@ -212,6 +220,7 @@ func main() {
 func buildRouter(
 	authHandler *auth.Handler,
 	authSvc *auth.Service,
+	feedbackHandler *feedback.Handler,
 	reviewsHandler *reviews.Handler,
 	//eventsHandler *events.Handler,
 	roomsHandler *rooms.Handler,
@@ -253,6 +262,8 @@ func buildRouter(
 	))
 
 	r.Mount("/api/v1/auth", authHandler.Router())
+
+	r.Mount("/api/v1/feedback", feedbackHandler.Router())
 
 	r.Mount("/api/v1/reviews", reviewsHandler.Router())
 

@@ -1,4 +1,4 @@
--- 0009_notifications.down.sql
+-- 0008_notifications.down.sql
 BEGIN;
 DROP TABLE IF EXISTS notifications;
 

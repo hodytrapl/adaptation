@@ -9,6 +9,7 @@ BEGIN;
 -- Расширения (нужны для gen_random_uuid(), если PK — uuid)
 -- ---------------------------------------------------------------------
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+CREATE EXTENSION IF NOT EXISTS btree_gist;
 
 -- ---------------------------------------------------------------------
 -- Справочники (lookup tables)
@@ -56,9 +57,9 @@ CREATE INDEX IF NOT EXISTS idx_users_scopes    ON users USING GIN(scopes);
 CREATE INDEX IF NOT EXISTS idx_users_data_gin  ON users USING GIN(data);
 
 -- ---------------------------------------------------------------------
--- reviews — отзывы / обращения
+-- feedback — предложения
 -- ---------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS reviews (
+CREATE TABLE IF NOT EXISTS feedback (
     id              BIGSERIAL    PRIMARY KEY,
     key_id          BIGINT       NOT NULL,             -- внешний идентификатор ключа/объекта
     sender_id       BIGINT       NOT NULL REFERENCES users(id)      ON DELETE RESTRICT,
@@ -68,10 +69,35 @@ CREATE TABLE IF NOT EXISTS reviews (
     created_at      TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
 
+CREATE INDEX IF NOT EXISTS idx_feedback_key_id        ON feedback(key_id);
+CREATE INDEX IF NOT EXISTS idx_feedback_sender_id     ON feedback(sender_id);
+CREATE INDEX IF NOT EXISTS idx_feedback_status_id     ON feedback(status_id);
+CREATE INDEX IF NOT EXISTS idx_feedback_created_at    ON feedback(created_at DESC);
+
+
+-- ---------------------------------------------------------------------
+-- reviews — отзывы / обращения
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS reviews (
+    id              BIGSERIAL    PRIMARY KEY,
+    key_id          BIGINT       NOT NULL,             -- внешний идентификатор ключа/объекта
+    sender_id       BIGINT       NOT NULL REFERENCES users(id)      ON DELETE RESTRICT,
+    title           VARCHAR(500) NOT NULL,
+    rating          NUMERIC(2,1) NOT NULL,
+    description     TEXT         NOT NULL DEFAULT '',
+    status_id       BIGINT       NOT NULL REFERENCES statuses(id)   ON DELETE RESTRICT,
+    created_at      TIMESTAMPTZ  NOT NULL DEFAULT now(),
+
+    CONSTRAINT reviews_rating_range CHECK (rating BETWEEN 1.0 AND 5.0),
+    CONSTRAINT reviews_rating_step  CHECK ((rating * 2) = FLOOR(rating * 2))
+);
+
 CREATE INDEX IF NOT EXISTS idx_reviews_key_id        ON reviews(key_id);
 CREATE INDEX IF NOT EXISTS idx_reviews_sender_id     ON reviews(sender_id);
 CREATE INDEX IF NOT EXISTS idx_reviews_status_id     ON reviews(status_id);
+CREATE INDEX IF NOT EXISTS idx_reviews_rating        ON reviews(rating);
 CREATE INDEX IF NOT EXISTS idx_reviews_created_at    ON reviews(created_at DESC);
+
 
 -- ---------------------------------------------------------------------
 -- events — события
@@ -97,15 +123,13 @@ CREATE TABLE IF NOT EXISTS map_build (
     number       VARCHAR(50)  NOT NULL,
     floor        INTEGER      NOT NULL DEFAULT 0,
     building     VARCHAR(100) NOT NULL,
-    coordinates  POINT        NOT NULL,                -- PostGIS: GEOMETRY(Point, 4326), если нужен geo
+    coordinates  POINT        NOT NULL,
     description  TEXT         NOT NULL DEFAULT '',
     created_at   TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
 
 CREATE INDEX IF NOT EXISTS idx_map_build_number   ON map_build(number);
 CREATE INDEX IF NOT EXISTS idx_map_build_building ON map_build(building);
--- Поиск ближайших точек (требует PostGIS):
--- CREATE INDEX idx_map_build_coords ON map_build USING GIST(coordinates);
 
 -- ---------------------------------------------------------------------
 -- qa_a — вопросы/ответы (лёгкая техподдержка).

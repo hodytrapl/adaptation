@@ -5,11 +5,13 @@ import "time"
 
 // Kind* — типы уведомлений. Строкой, чтобы можно было расширять без миграций.
 const (
-	KindReviewCreated = "review_created"
-	KindReviewStale   = "review_stale"
-	KindQAPublished   = "qa_published"
-	KindQARejected    = "qa_rejected"
-	KindSystem        = "system"
+	KindReviewCreated   = "review_created"
+	KindReviewStale     = "review_stale"
+	KindFeedbackCreated = "feedback_created"
+	KindFeedbackStale   = "feedback_stale"
+	KindQAPublished     = "qa_published"
+	KindQARejected      = "qa_rejected"
+	KindSystem          = "system"
 )
 
 // Notification — доменная модель. Один-в-один с notifications.

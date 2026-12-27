@@ -1,0 +1,27 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: task
+      POSTGRES_PASSWORD: task
+      POSTGRES_DB: task
+    ports: ["5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U task"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+
+  api:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      HTTP_PORT: 8080
+      DATABASE_URL: postgresql://task:task@db:5432/task?sslmode=disable
+      JWT_SECRET: dev-secret-min-32-bytes-long-padding
+      ACCESS_TTL: 15m
+      REFRESH_TTL: 720h
+      MIGRATIONS_TABLE: schema_migrations
+    ports: ["8080:8080"]

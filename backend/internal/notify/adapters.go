@@ -3,25 +3,22 @@ package notify
 import (
 	"context"
 
+	"task-manager/internal/feedback"
 	"task-manager/internal/reviews"
 )
 
+// ---- ReviewsAdapter ----
+
 // ReviewsAdapter реализует reviews.Notifier поверх Service.
 //
-// ReviewCreated — уведомляем админов/модераторов, но у нас нет списка
-// «кто именно». Решение: шлём системное уведомление одному «дежурному» —
-// в учебном проекте это sender_id отзыва не нужен. Для реальной задачи
-// нужна таблица role_notification_targets или Redis-подписка.
-//
-// Поэтому здесь — только уведомление автору о просрочке (ReviewStale),
-// адресное. ReviewCreated — no-op, потому что политика «кому» — вне scope
-// модуля. Легко расширить, добавив SELECT user_id FROM users WHERE role_id=...
+// ReviewCreated — no-op: политика «кому слать» вне scope модуля.
+// ReviewStale — адресное уведомление автору отзыва.
 type ReviewsAdapter struct{ svc *Service }
 
 func NewReviewsAdapter(svc *Service) *ReviewsAdapter { return &ReviewsAdapter{svc: svc} }
 
 func (a *ReviewsAdapter) ReviewCreated(_ context.Context, _ *reviews.Review) error {
-	// no-op: адресат не определён. См. комментарий выше.
+	// no-op: адресат не определён.
 	return nil
 }
 
@@ -35,3 +32,35 @@ func (a *ReviewsAdapter) ReviewStale(ctx context.Context, rv *reviews.Review) er
 		"created_at": rv.CreatedAt,
 	})
 }
+
+// ---- FeedbackAdapter ----
+
+// FeedbackAdapter реализует feedback.Notifier поверх Service.
+//
+// Политика та же, что и в ReviewsAdapter: FeedbackCreated — no-op,
+// FeedbackStale — адресное уведомление автору предложения.
+type FeedbackAdapter struct{ svc *Service }
+
+func NewFeedbackAdapter(svc *Service) *FeedbackAdapter { return &FeedbackAdapter{svc: svc} }
+
+func (a *FeedbackAdapter) FeedbackCreated(_ context.Context, _ *feedback.Feedback) error {
+	// no-op: адресат не определён.
+	return nil
+}
+
+func (a *FeedbackAdapter) FeedbackStale(ctx context.Context, fb *feedback.Feedback) error {
+	if fb == nil || fb.SenderID == 0 {
+		return nil
+	}
+	return a.svc.Notify(ctx, fb.SenderID, KindFeedbackStale, map[string]any{
+		"feedback_id": fb.ID,
+		"title":       fb.Title,
+		"created_at":  fb.CreatedAt,
+	})
+}
+
+// Compile-time проверки контрактов.
+var (
+	_ reviews.Notifier  = (*ReviewsAdapter)(nil)
+	_ feedback.Notifier = (*FeedbackAdapter)(nil)
+)

@@ -1,4 +1,4 @@
--- 0011_seed_test_data.down.sql
+-- 0010_seed_test_data.down.sql
 BEGIN;
 
 DELETE FROM responders
@@ -34,6 +34,12 @@ WHERE title IN ('День открытых дверей','Хакатон TOP-202
 
 DELETE FROM reviews
 WHERE title IN ('Первый отзыв','Второй отзыв','Третий отзыв');
+
+DELETE FROM feedback
+WHERE title IN ('Предложение по расписанию',
+                'Жалоба на шум',
+                'Идея для мероприятия',
+                'Дублирующее обращение');
 
 DELETE FROM users
 WHERE login IN ('admin_test','moder_test','client_test','teacher_test','client_test2');

@@ -1,11 +1,9 @@
--- 0011_seed_test_data.up.sql — тестовые данные для всех таблиц.
+-- 0010_seed_test_data.up.sql — тестовые данные для всех таблиц.
 -- Все вставки идемпотентны: повторный прогон не задваивает записи.
 BEGIN;
 
 -- ============================================================
--- 1. Пользователи (superadmin уже создан в 0010)
---    Пароль — тот же bcrypt-хэш, что в 0010. Чтобы войти, знай plaintext
---    или перегенерируй хэш (см. заметки после файла).
+-- 1. Пользователи
 -- ============================================================
 INSERT INTO users (login, password, passport, img_photo, name, data, role_id, scopes)
 VALUES
@@ -18,16 +16,21 @@ ON CONFLICT (login) DO NOTHING;
 
 -- ============================================================
 -- 2. Отзывы
+--    В схеме: rating NOT NULL, CHECK 1.0..5.0 и шаг 0.5.
+--    moderated_by / moderated_at удалены из схемы.
 -- ============================================================
-INSERT INTO reviews (key_id, sender_id, title, description, status_id)
-SELECT v.key_id, u.id, v.title, v.description, (SELECT id FROM statuses WHERE name = v.status_name)
+INSERT INTO reviews (key_id, sender_id, title, rating, description, status_id)
+SELECT v.key_id, u.id, v.title, v.rating, v.description,
+       (SELECT id FROM statuses WHERE name = v.status_name)
 FROM (VALUES
-    (101, 'client_test',  'Первый отзыв', 'Отличный колледж, всё нравится',          'resolved'),
-    (102, 'client_test',  'Второй отзыв', 'Хотелось бы больше практики',              'in_progress'),
-    (103, 'client_test2', 'Третий отзыв', 'Аудитории чистые, преподаватели вежливые', 'new')
-) AS v(key_id, login, title, description, status_name)
+    (101, 'client_test',  'Первый отзыв', 5.0, 'Отличный колледж, всё нравится',          'resolved'),
+    (102, 'client_test',  'Второй отзыв', 4.0, 'Хотелось бы больше практики',             'in_progress'),
+    (103, 'client_test2', 'Третий отзыв', 5.0, 'Аудитории чистые, преподаватели вежливые','new')
+) AS v(key_id, login, title, rating, description, status_name)
 JOIN users u ON u.login = v.login
-WHERE NOT EXISTS (SELECT 1 FROM reviews r WHERE r.key_id = v.key_id AND r.title = v.title);
+WHERE NOT EXISTS (
+    SELECT 1 FROM reviews r WHERE r.key_id = v.key_id AND r.title = v.title
+);
 
 -- ============================================================
 -- 3. Мероприятия
@@ -61,41 +64,47 @@ WHERE NOT EXISTS (
 -- ============================================================
 -- 5. Доступность аудиторий
 -- ============================================================
-INSERT INTO room_availability (room_id, date, status, updated_by)
-SELECT m.id, v.date::date, v.status, (SELECT id FROM users WHERE login='admin_test')
+INSERT INTO room_availability
+    (room_id, booking_id, start_at, end_at, status, booked_by, updated_by)
+SELECT m.id,
+       gen_random_uuid(),
+       (v.date::date + v.start_time)::timestamptz,
+       (v.date::date + v.start_time + v.duration)::timestamptz,
+       v.status,
+       (SELECT id FROM users WHERE login = 'admin_test'),
+       (SELECT id FROM users WHERE login = 'admin_test')
 FROM (VALUES
-    ('101', 'Корпус А', CURRENT_DATE,                    'free'),
-    ('101', 'Корпус А', CURRENT_DATE + INTERVAL '1 day', 'busy'),
-    ('102', 'Корпус А', CURRENT_DATE,                    'busy'),
-    ('201', 'Корпус А', CURRENT_DATE,                    'free'),
-    ('101', 'Корпус Б', CURRENT_DATE,                    'free')
-) AS v(number, building, date, status)
+    ('101','Корпус А', CURRENT_DATE,                    TIME '09:00', INTERVAL '2 hours', 'free'),
+    ('101','Корпус А', CURRENT_DATE + INTERVAL '1 day', TIME '10:00', INTERVAL '2 hours', 'busy'),
+    ('102','Корпус А', CURRENT_DATE,                    TIME '12:00', INTERVAL '90 minutes','busy'),
+    ('201','Корпус А', CURRENT_DATE,                    TIME '14:00', INTERVAL '1 hour',  'free'),
+    ('101','Корпус Б', CURRENT_DATE,                    TIME '11:00', INTERVAL '2 hours', 'free')
+) AS v(number, building, date, start_time, duration, status)
 JOIN map_build m ON m.number = v.number AND m.building = v.building
 WHERE NOT EXISTS (
     SELECT 1 FROM room_availability ra
-    WHERE ra.room_id = m.id AND ra.date = v.date::date
+    WHERE ra.room_id = m.id
+      AND ra.start_at = (v.date::date + v.start_time)::timestamptz
 );
 
 -- ============================================================
 -- 6. Преподаватели
---    user_login пустой у тех, у кого нет привязанного аккаунта.
---    Триггер check_teacher_user_role проверит, что у teacher_test роль=teacher.
 -- ============================================================
-INSERT INTO teachers (full_name, department, position, contacts, photo_url, room_id, user_id)
+INSERT INTO teachers (full_name, department, position, contacts, photo_url, user_id)
 SELECT v.full_name, v.department, v.position, v.contacts::jsonb, NULL,
-       (SELECT id FROM map_build WHERE number = v.room_number AND building = v.room_building LIMIT 1),
        (SELECT id FROM users WHERE login = NULLIF(v.user_login, ''))
 FROM (VALUES
-    ('Иванов Иван Иванович',    'Математика',  'Старший преподаватель', '{"email":"ivanov@example.com","phone":"+7-900-000-00-01"}', '201', 'Корпус А', 'teacher_test'),
-    ('Петров Пётр Петрович',    'Информатика', 'Доцент',                '{"email":"petrov@example.com"}',                            '102', 'Корпус А', ''),
-    ('Сидоров Сидор Сидорович', 'Физика',      'Профессор',             '{"email":"sidorov@example.com"}',                           '101', 'Корпус Б', '')
-) AS v(full_name, department, position, contacts, room_number, room_building, user_login)
+    ('Иванов Иван Иванович',    'Математика',  'Старший преподаватель',
+     '{"email":"ivanov@example.com","phone":"+7-900-000-00-01"}', 'teacher_test'),
+    ('Петров Пётр Петрович',    'Информатика', 'Доцент',
+     '{"email":"petrov@example.com"}', ''),
+    ('Сидоров Сидор Сидорович', 'Физика',      'Профессор',
+     '{"email":"sidorov@example.com"}', '')
+) AS v(full_name, department, position, contacts, user_login)
 WHERE NOT EXISTS (SELECT 1 FROM teachers t WHERE t.full_name = v.full_name);
 
 -- ============================================================
--- 7. Вопросы (qa_a): 2 отвеченных + 1 без ответа
---    CHECK qa_a_answer_consistent требует, чтобы answer и answered_at
---    были либо оба NULL, либо оба NOT NULL.
+-- 7. Вопросы (qa_a)
 -- ============================================================
 INSERT INTO qa_a (key_id, sender_id, content, answer, answered_at)
 SELECT v.key_id, u.id, v.content, v.answer, v.answered_at
@@ -108,7 +117,7 @@ JOIN users u ON u.login = v.login
 WHERE NOT EXISTS (SELECT 1 FROM qa_a q WHERE q.content = v.content);
 
 -- ============================================================
--- 8. FAQ из отвеченных вопросов
+-- 8. FAQ
 -- ============================================================
 INSERT INTO faq (question_id, category_id)
 SELECT q.id, (SELECT id FROM question_categories WHERE name = v.category_name)
@@ -137,7 +146,7 @@ WHERE NOT EXISTS (
 );
 
 -- ============================================================
--- 10. Responders (связки преподаватель → клиент)
+-- 10. Responders
 -- ============================================================
 INSERT INTO responders (responder_id, client_id)
 SELECT t.id, c.id
@@ -150,6 +159,25 @@ JOIN users c ON c.login = v.client_login
 WHERE NOT EXISTS (
     SELECT 1 FROM responders r
     WHERE r.responder_id = t.id AND r.client_id = c.id
+);
+
+-- ============================================================
+-- 11. Feedback
+--     В схеме остались только key_id, sender_id, title,
+--     description, status_id, created_at.
+-- ============================================================
+INSERT INTO feedback (key_id, sender_id, title, description, status_id)
+SELECT v.key_id, u.id, v.title, v.description,
+       (SELECT id FROM statuses WHERE name = v.status_name)
+FROM (VALUES
+    (201, 'client_test',  'Предложение по расписанию', 'Хотелось бы больше пар вечером',       'new'),
+    (202, 'client_test2', 'Жалоба на шум',             'В аудитории 101 шумно после 18:00',   'in_progress'),
+    (203, 'client_test',  'Идея для мероприятия',      'Провести хакатон по Go',               'resolved'),
+    (204, 'client_test2', 'Дублирующее обращение',     'Уже писал, но не получил ответа',      'rejected')
+) AS v(key_id, login, title, description, status_name)
+JOIN users u ON u.login = v.login
+WHERE NOT EXISTS (
+    SELECT 1 FROM feedback f WHERE f.key_id = v.key_id AND f.title = v.title
 );
 
 COMMIT;

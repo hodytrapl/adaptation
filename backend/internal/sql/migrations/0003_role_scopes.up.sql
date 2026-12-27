@@ -23,24 +23,28 @@ INSERT INTO scopes (name, module, action) VALUES
     ('feedback:read','feedback','read'),
     ('feedback:write','feedback','write'),
     ('feedback:admin','feedback','admin'),
+
+    ('reviews:read','reviews','read'),
+    ('reviews:write','reviews','write'),
+    ('reviews:admin','reviews','admin'),
+
     ('map:read','map','read'),
     ('map:write','map','write'),
+    ('map:admin','map','admin'),
+
     ('teachers:read','teachers','read'),
     ('teachers:write','teachers','write'),
+    ('teachers:admin','teachers','admin'),
+
     ('events:read','events','read'),
     ('events:write','events','write'),
-    -- qa: только super-admin (через '*:*'): ответы, FAQ, категории
-    ('qa:manage','qa','manage')
-ON CONFLICT (name) DO NOTHING;
+    ('events:admin','events','admin'),
 
--- 3) Сид роли moderator (в qa модератор не участвует)
-INSERT INTO roles (name, scopes) VALUES
-    ('moderator', ARRAY[
-        'feedback:read','feedback:write',
-        'map:read','map:write',
-        'teachers:read','teachers:write',
-        'events:read','events:write'
-    ])
-ON CONFLICT (name) DO UPDATE SET scopes = EXCLUDED.scopes;
+    ('users:read','users','read'),
+    ('users:write','users','write'),
+    ('users:admin','users','admin')
+    -- qa: только super-admin (через '*:*'): ответы, FAQ, категории
+    ('qa:manage','qa','manage'),
+ON CONFLICT (name) DO NOTHING;
 
 COMMIT;
