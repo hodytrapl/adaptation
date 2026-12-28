@@ -66,16 +66,14 @@ func (s *Service) Create(ctx context.Context, req CreateFeedbackRequest) (*Feedb
 		StatusID:    StatusNew,
 	}
 	created, err := s.store.Create(ctx, fb)
+	full, err := s.store.GetByID(ctx, created.ID)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("reload after create: %w", err)
 	}
 	if s.notifier != nil {
-		if full, err := s.store.GetByID(ctx, created.ID); err == nil {
-			created = full
-		}
-		s.notifier.FeedbackCreated(ctx, created)
+		s.notifier.FeedbackCreated(ctx, full)
 	}
-	return created, nil
+	return full, nil
 }
 
 func (s *Service) Get(ctx context.Context, id int64) (*Feedback, error) {
@@ -112,7 +110,10 @@ func (s *Service) Update(ctx context.Context, id int64, req UpdateFeedbackReques
 	if req.Description != nil {
 		cur.Description = *req.Description
 	}
-	return s.store.Update(ctx, cur)
+	if _, err := s.store.Update(ctx, cur); err != nil {
+		return nil, err
+	}
+	return s.store.GetByID(ctx, id)
 }
 
 // ChangeStatus — единственный легальный способ менять статус.
@@ -131,7 +132,10 @@ func (s *Service) ChangeStatus(ctx context.Context, id, newStatusID int64, claim
 	if cur.StatusID == StatusNew && newStatusID == StatusInProgress {
 		return nil, ErrInvalidStatusChange // только через /assign
 	}
-	return s.store.UpdateStatus(ctx, id, cur.StatusID, newStatusID, claims.UserID)
+	if _, err := s.store.UpdateStatus(ctx, id, cur.StatusID, newStatusID, claims.UserID); err != nil {
+		return nil, err
+	}
+	return s.store.GetByID(ctx, id)
 }
 
 func authorizeTransition(cur *Feedback, to int64, c *authz.Claims) error {
@@ -215,8 +219,10 @@ func (s *Service) Assign(ctx context.Context, feedbackID, moderatorID, actorID i
 			ErrInvalidStatusChange, cur.StatusID, StatusNew)
 	}
 
-	// 3. Атомарное назначение (CAS — см. пункт ниже).
-	return s.store.Assign(ctx, feedbackID, moderatorID)
+	if _, err := s.store.Assign(ctx, feedbackID, moderatorID); err != nil {
+		return nil, err
+	}
+	return s.store.GetByID(ctx, feedbackID)
 }
 
 func (s *Service) ListModerators(ctx context.Context) ([]ModeratorDTO, error) {

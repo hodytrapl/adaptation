@@ -40,7 +40,7 @@ func CanTransition(from, to int64) bool {
 	return false
 }
 
-// Feedback — доменная модель. Один-в-один с таблицей feedbacks.
+// Feedback — доменная модель. Один-в-один с таблицей feedback.
 type Feedback struct {
 	ID          int64      `json:"id"`
 	KeyID       int64      `json:"key_id"`

@@ -78,30 +78,29 @@ func (s *pgStore) Create(ctx context.Context, t *Teacher) (*Teacher, error) {
 		return nil, fmt.Errorf("encode contacts: %w", err)
 	}
 
+	var roomIDArg any
+	if t.Room != nil && t.Room.ID != 0 {
+		roomIDArg = t.Room.ID
+	}
+
 	const q = `
 		WITH ins AS (
-			INSERT INTO teachers (full_name, department, position, contacts, photo_url, room_id)
-			VALUES ($1, $2, $3, $4, $5, $6)
+			INSERT INTO teachers (user_id, full_name, department, position, contacts, photo_url, room_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7)
 			RETURNING id
 		)
 		SELECT
-			t.id, t.full_name, t.department, t.position, t.contacts, t.photo_url,
-			t.created_at,
+			t.id, t.user_id, t.full_name, t.department, t.position,
+			t.contacts, COALESCE(t.photo_url, ''), t.created_at,
 			m.id, m.number, m.building
 		FROM ins
 		JOIN teachers t ON t.id = ins.id
 		LEFT JOIN map_build m ON m.id = t.room_id
 	`
-	var (
-		roomIDArg any
-	)
-	if t.Room != nil && t.Room.ID != 0 {
-		roomIDArg = t.Room.ID
-	}
-
 	var out Teacher
 	if err := scanTeacher(s.db.QueryRowContext(ctx, q,
-		t.FullName, t.Department, t.Position, contactsJSON, nullIfEmpty(t.PhotoURL), roomIDArg,
+		t.UserID, t.FullName, t.Department, t.Position,
+		contactsJSON, nullIfEmpty(t.PhotoURL), roomIDArg,
 	), &out); err != nil {
 		return nil, fmt.Errorf("create teacher: %w", err)
 	}
@@ -206,18 +205,19 @@ func (s *pgStore) Update(ctx context.Context, t *Teacher) (*Teacher, error) {
 	const q = `
 		WITH upd AS (
 			UPDATE teachers
-			SET full_name  = $1,
-			    department = $2,
-			    position   = $3,
-			    contacts   = $4,
-			    photo_url  = $5,
-			    room_id    = $6
-			WHERE id = $7
+			SET user_id    = $1,
+			    full_name  = $2,
+			    department = $3,
+			    position   = $4,
+			    contacts   = $5,
+			    photo_url  = $6,
+			    room_id    = $7
+			WHERE id = $8
 			RETURNING id
 		)
 		SELECT
-			t.id, t.full_name, t.department, t.position, t.contacts, t.photo_url,
-			t.created_at,
+			t.id, t.user_id, t.full_name, t.department, t.position,
+			t.contacts, COALESCE(t.photo_url, ''), t.created_at,
 			m.id, m.number, m.building
 		FROM upd
 		JOIN teachers t ON t.id = upd.id
@@ -225,7 +225,8 @@ func (s *pgStore) Update(ctx context.Context, t *Teacher) (*Teacher, error) {
 	`
 	var out Teacher
 	err = scanTeacher(s.db.QueryRowContext(ctx, q,
-		t.FullName, t.Department, t.Position, contactsJSON, nullIfEmpty(t.PhotoURL), roomIDArg, t.ID,
+		t.UserID, t.FullName, t.Department, t.Position,
+		contactsJSON, nullIfEmpty(t.PhotoURL), roomIDArg, t.ID,
 	), &out)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound

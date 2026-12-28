@@ -10,14 +10,14 @@ import (
 	"github.com/lib/pq"
 )
 
-// ErrNotFound — единая «нет такой записи». Маппится в 401/404 на уровне handler.
-var ErrNotFound = errors.New("auth: not found")
-
-// ErrRevoked — refresh-токен уже отозван (logout / reuse-after-rotate).
-var ErrRevoked = errors.New("auth: token revoked")
-
-// ErrExpired — refresh-токен истёк.
-var ErrExpired = errors.New("auth: token expired")
+var (
+	// ErrNotFound — единая «нет такой записи». Маппится в 401/404 на уровне handler.
+	ErrNotFound = errors.New("auth: not found")
+	// ErrRevoked — refresh-токен уже отозван (logout / reuse-after-rotate).
+	ErrRevoked = errors.New("auth: token revoked")
+	// ErrExpired — refresh-токен истёк.
+	ErrExpired = errors.New("auth: token expired")
+)
 
 // Store — контракт хранилища. Отдельным интерфейсом — чтобы в тестах
 // подменить на in-memory fake без Postgres.
@@ -45,9 +45,9 @@ const userSelect = `
 
 func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 	var (
-		u User
-		rs int64
-		rn string
+		u   User
+		rs  int64
+		rn  string
 		rs2 []string
 		us  []string
 	)

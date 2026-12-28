@@ -363,6 +363,12 @@ func (h *Handler) assign(w http.ResponseWriter, r *http.Request) {
 
 	claims, _ := authz.ClaimsFrom(ctx)
 
+	if !ok {
+		appMiddleware.WriteError(w, r, http.StatusUnauthorized, "unauthorized",
+			"No auth context", nil)
+		return
+	}
+
 	updated, err := h.svc.Assign(ctx, id, req.ModeratorID, claims.UserID)
 	if err != nil {
 		if h.handleServiceError(w, r, err) {
