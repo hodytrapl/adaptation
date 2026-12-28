@@ -10,14 +10,14 @@ if errorlevel 1 (
 
 docker info >nul 2>&1
 if errorlevel 1 (
-    echo Docker Desktop недоступен. Используется запуск без Docker.
+    echo Docker Desktop is unavailable. Starting without Docker.
     goto native
 )
 
-echo Сборка и запуск проекта...
+echo Building and starting the project...
 docker compose up --build -d
 if errorlevel 1 (
-    echo Не удалось запустить Docker Compose.
+    echo Failed to start Docker Compose.
     pause
     exit /b 1
 )
@@ -37,14 +37,14 @@ for /l %%i in (1,1,30) do (
 
 :ready
 if "%ready%"=="0" (
-    echo API или frontend не стали доступны за 30 секунд.
-    echo Проверьте логи:
+    echo API or frontend did not become available within 30 seconds.
+    echo Check logs:
     echo docker compose logs --tail=100
     pause
     exit /b 1
 )
 
-echo Проект запущен.
+echo Project started.
 echo Frontend: http://localhost:5500/Home.html
 echo API:      http://localhost:8080
 echo Swagger:  http://localhost:8080/swagger/index.html
@@ -55,34 +55,34 @@ pause
 exit /b 0
 
 :native
-echo Docker не используется.
+echo Docker is not used.
 
 where go >nul 2>nul
 if errorlevel 1 (
-    echo Go не установлен. Установите Go или запустите проект через Docker Desktop.
+    echo Go is not installed. Install Go or run the project through Docker Desktop.
     pause
     exit /b 1
 )
 
 where python >nul 2>nul
 if errorlevel 1 (
-    echo Python не установлен. Установите Python или запустите проект через Docker Desktop.
+    echo Python is not installed. Install Python or run the project through Docker Desktop.
     pause
     exit /b 1
 )
 
 if not exist "%~dp0backend\.env" (
-    echo Файл backend\.env не найден. Настройте DATABASE_URL в backend\.env.
+    echo backend\.env was not found. Configure DATABASE_URL in backend\.env.
     pause
     exit /b 1
 )
 
 if not exist "%~dp0.runtime" mkdir "%~dp0.runtime"
 
-echo Запуск backend через Go...
+echo Starting backend through Go...
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\start-native.ps1" -Root "%~dp0"
 if errorlevel 1 (
-    echo Не удалось запустить native-процессы.
+    echo Failed to start native processes.
     pause
     exit /b 1
 )
@@ -102,13 +102,13 @@ for /l %%i in (1,1,30) do (
 
 :ready_native
 if "%ready%"=="0" (
-    echo Backend или frontend не стали доступны за 30 секунд.
-    echo Проверьте backend\.env и доступность DATABASE_URL.
+    echo Backend or frontend did not become available within 30 seconds.
+    echo Check backend\.env and DATABASE_URL availability.
     pause
     exit /b 1
 )
 
-echo Проект запущен без Docker.
+echo Project started without Docker.
 echo Frontend: http://localhost:5500/Home.html
 echo API:      http://localhost:8080
 echo Swagger:  http://localhost:8080/swagger/index.html

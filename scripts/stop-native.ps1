@@ -1,9 +1,10 @@
 param(
-    [Parameter(Mandatory = $true)]
+    [Parameter(Mandatory = $false)]
     [string]$Root
 )
 
 $ErrorActionPreference = "Stop"
+$Root = [System.IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
 $runtime = Join-Path $Root ".runtime"
 
 foreach ($name in @("backend.pid", "frontend.pid")) {

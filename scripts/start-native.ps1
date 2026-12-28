@@ -1,10 +1,10 @@
 param(
-    [Parameter(Mandatory = $true)]
+    [Parameter(Mandatory = $false)]
     [string]$Root
 )
 
 $ErrorActionPreference = "Stop"
-$Root = (Resolve-Path $Root).Path
+$Root = [System.IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
 $runtime = Join-Path $Root ".runtime"
 New-Item -ItemType Directory -Force -Path $runtime | Out-Null
 

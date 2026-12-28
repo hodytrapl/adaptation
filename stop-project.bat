@@ -10,10 +10,10 @@ if errorlevel 1 (
 
 docker info >nul 2>&1
 if not errorlevel 1 (
-    echo Остановка Docker-проектов...
+    echo Stopping Docker projects...
     docker compose down
     if errorlevel 1 (
-        echo Не удалось остановить Docker Compose.
+        echo Failed to stop Docker Compose.
         pause
         exit /b 1
     )
@@ -24,6 +24,6 @@ if exist "%~dp0.runtime" (
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\stop-native.ps1" -Root "%~dp0"
 )
 
-echo Проект остановлен.
+echo Project stopped.
 pause
 exit /b 0
