@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -17,17 +18,19 @@ import (
 // ---- fake store ----
 
 type fakeStore struct {
-	mu     sync.Mutex
-	nextID int64
-	rooms  map[int64]*Room
-	avail  map[string]*Availability // key: "roomID|YYYY-MM-DD"
+	mu       sync.Mutex
+	nextID   int64
+	rooms    map[int64]*Room
+	avail    map[string]*Availability // key: "roomID|YYYY-MM-DD"
+	bookings map[string]*Booking
 }
 
 func newFakeStore() *fakeStore {
 	return &fakeStore{
-		nextID: 1,
-		rooms:  map[int64]*Room{},
-		avail:  map[string]*Availability{},
+		nextID:   1,
+		rooms:    map[int64]*Room{},
+		avail:    map[string]*Availability{},
+		bookings: map[string]*Booking{},
 	}
 }
 
@@ -114,6 +117,58 @@ func (f *fakeStore) SetAvailability(_ context.Context, roomID int64, date time.T
 	}
 	f.avail[availKey(roomID, a.Date)] = a
 	cp := *a
+	return &cp, nil
+}
+
+func (f *fakeStore) Book(_ context.Context, roomID int64, startAt, endAt time.Time, bookedBy int64) (*Booking, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, existing := range f.bookings {
+		if existing.RoomID == roomID && existing.Status == StatusBusy &&
+			startAt.Before(existing.EndAt) && existing.StartAt.Before(endAt) {
+			return nil, ErrBookingConflict
+		}
+	}
+	bookingID := fmt.Sprintf("booking-%d", len(f.bookings)+1)
+	now := time.Now()
+	b := &Booking{
+		BookingID: bookingID,
+		RoomID:    roomID,
+		StartAt:   startAt,
+		EndAt:     endAt,
+		Status:    StatusBusy,
+		BookedBy:  &bookedBy,
+		UpdatedBy: &bookedBy,
+		UpdatedAt: now,
+	}
+	f.bookings[bookingID] = b
+	cp := *b
+	return &cp, nil
+}
+
+func (f *fakeStore) GetBooking(_ context.Context, roomID int64, bookingID string) (*Booking, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	b, ok := f.bookings[bookingID]
+	if !ok || b.RoomID != roomID {
+		return nil, ErrBookingNotFound
+	}
+	cp := *b
+	return &cp, nil
+}
+
+func (f *fakeStore) CancelBooking(_ context.Context, roomID int64, bookingID string, updatedBy int64) (*Booking, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	b, ok := f.bookings[bookingID]
+	if !ok || b.RoomID != roomID {
+		return nil, ErrBookingNotFound
+	}
+	cp := *b
+	cp.Status = StatusFree
+	cp.UpdatedBy = &updatedBy
+	cp.UpdatedAt = time.Now()
+	f.bookings[bookingID] = &cp
 	return &cp, nil
 }
 
@@ -347,6 +402,97 @@ func TestAvailability_RequiresScope(t *testing.T) {
 		`{"date":"2026-06-01","status":"busy"}`)
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("expected 403, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func setupBookingRouter(claims *authz.Claims) (http.Handler, *fakeStore) {
+	store := newFakeStore()
+	_, _ = store.Create(context.Background(), &Room{
+		Number: "A101", Floor: 1, Building: "Main",
+	})
+	svc := NewService(store)
+	h := NewHandler(svc, &fakeVerifier{claims: claims})
+	return h.Router(), store
+}
+
+func TestRoomBookingMaxDurationAndCancellation(t *testing.T) {
+	client := &authz.Claims{UserID: 10, Role: "client", Scopes: []string{"map:read"}}
+	router, _ := setupBookingRouter(client)
+
+	rec := doJSON(t, router, http.MethodPost, "/1/book",
+		`{"start_at":"2026-07-01T10:00:00Z","end_at":"2026-07-01T13:00:01Z"}`)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("duration over 3 hours: want 400, got %d", rec.Code)
+	}
+
+	rec = doJSON(t, router, http.MethodPost, "/1/book",
+		`{"start_at":"2026-07-01T10:00:00Z","end_at":"2026-07-01T13:00:00Z"}`)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("valid booking: want 201, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var booking Booking
+	if err := json.NewDecoder(rec.Body).Decode(&booking); err != nil {
+		t.Fatal(err)
+	}
+
+	rec = doJSON(t, router, http.MethodDelete,
+		fmt.Sprintf("/1/bookings/%s", booking.BookingID), "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("owner cancellation: want 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestRoomBookingCancellationPermissions(t *testing.T) {
+	owner := &authz.Claims{UserID: 10, Role: "client", Scopes: []string{"map:read"}}
+	_, store := setupBookingRouter(owner)
+
+	ownerBooking, err := store.Book(context.Background(), 1,
+		time.Date(2026, 7, 2, 10, 0, 0, 0, time.UTC),
+		time.Date(2026, 7, 2, 12, 0, 0, 0, time.UTC), 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	other := &authz.Claims{UserID: 11, Role: "client", Scopes: []string{"map:read"}}
+	otherRouter := NewHandler(NewService(store), &fakeVerifier{claims: other}).Router()
+	rec := doJSON(t, otherRouter, http.MethodDelete,
+		fmt.Sprintf("/1/bookings/%s", ownerBooking.BookingID), "")
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("other user cancellation: want 403, got %d", rec.Code)
+	}
+
+	admin := &authz.Claims{UserID: 12, Role: "admin", Scopes: []string{"map:admin"}}
+	adminRouter := NewHandler(NewService(store), &fakeVerifier{claims: admin}).Router()
+	rec = doJSON(t, adminRouter, http.MethodDelete,
+		fmt.Sprintf("/1/bookings/%s", ownerBooking.BookingID), "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("admin cancellation: want 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestRoomBookingOverlapAndSuperAdminCancellation(t *testing.T) {
+	client := &authz.Claims{UserID: 20, Role: "client", Scopes: []string{"map:read"}}
+	router, store := setupBookingRouter(client)
+
+	first, err := store.Book(context.Background(), 1,
+		time.Date(2026, 7, 3, 10, 0, 0, 0, time.UTC),
+		time.Date(2026, 7, 3, 12, 0, 0, 0, time.UTC), 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	rec := doJSON(t, router, http.MethodPost, "/1/book",
+		`{"start_at":"2026-07-03T11:00:00Z","end_at":"2026-07-03T13:00:00Z"}`)
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("overlapping booking: want 409, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	superAdmin := &authz.Claims{UserID: 21, Role: "super-admin", Scopes: []string{"*:*"}}
+	superRouter := NewHandler(NewService(store), &fakeVerifier{claims: superAdmin}).Router()
+	rec = doJSON(t, superRouter, http.MethodDelete,
+		fmt.Sprintf("/1/bookings/%s", first.BookingID), "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("super-admin cancellation: want 200, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
 

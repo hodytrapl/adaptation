@@ -71,7 +71,6 @@ func (h *Handler) Router() http.Handler {
 // @Produce      json
 // @Param        department  query     string  false  "Кафедра"
 // @Param        q           query     string  false  "Поиск по ФИО"
-// @Param        room_id     query     int     false  "ID комнаты"
 // @Param        limit       query     int     false  "Размер страницы"
 // @Param        offset      query     int     false  "Смещение"
 // @Success 200 {object} teachers.ListResponse
@@ -84,11 +83,6 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	filter := ListFilter{
 		Department: q.Get("department"),
 		Query:      q.Get("q"),
-	}
-	if v := q.Get("room_id"); v != "" {
-		if n, err := strconv.ParseInt(v, 10, 64); err == nil {
-			filter.RoomID = n
-		}
 	}
 	if v := q.Get("limit"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {

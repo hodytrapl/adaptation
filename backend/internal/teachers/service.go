@@ -13,16 +13,18 @@ func NewService(store Store) *Service { return &Service{store: store} }
 
 func (s *Service) Create(ctx context.Context, req CreateTeacherRequest) (*Teacher, error) {
 	t := &Teacher{
+		UserID:     req.UserID,
 		FullName:   req.FullName,
 		Department: req.Department,
 		Position:   req.Position,
 		Contacts:   req.Contacts,
 		PhotoURL:   req.PhotoURL,
 	}
-	if req.RoomID != nil && *req.RoomID > 0 {
-		t.Room = &RoomRef{ID: *req.RoomID}
+	created, err := s.store.Create(ctx, t)
+	if err != nil {
+		return nil, err
 	}
-	return s.store.Create(ctx, t)
+	return created, nil
 }
 
 func (s *Service) Get(ctx context.Context, id int64) (*Teacher, error) {
@@ -56,6 +58,13 @@ func (s *Service) Update(ctx context.Context, id int64, req UpdateTeacherRequest
 	if req.FullName != nil {
 		cur.FullName = *req.FullName
 	}
+	if req.UserID != nil {
+		if *req.UserID == 0 {
+			cur.UserID = nil
+		} else {
+			cur.UserID = req.UserID
+		}
+	}
 	if req.Department != nil {
 		cur.Department = *req.Department
 	}
@@ -68,14 +77,10 @@ func (s *Service) Update(ctx context.Context, id int64, req UpdateTeacherRequest
 	if req.PhotoURL != nil {
 		cur.PhotoURL = *req.PhotoURL
 	}
-	if req.RoomID != nil {
-		if *req.RoomID == 0 {
-			cur.Room = nil // явный 0 → отвязать
-		} else {
-			cur.Room = &RoomRef{ID: *req.RoomID}
-		}
+	if _, err := s.store.Update(ctx, cur); err != nil {
+		return nil, err
 	}
-	return s.store.Update(ctx, cur)
+	return s.store.GetByID(ctx, id)
 }
 
 func (s *Service) Delete(ctx context.Context, id int64) error {

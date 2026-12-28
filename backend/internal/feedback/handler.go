@@ -361,8 +361,7 @@ func (h *Handler) assign(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	claims, _ := authz.ClaimsFrom(ctx)
-
+	claims, ok := authz.ClaimsFrom(ctx)
 	if !ok {
 		appMiddleware.WriteError(w, r, http.StatusUnauthorized, "unauthorized",
 			"No auth context", nil)

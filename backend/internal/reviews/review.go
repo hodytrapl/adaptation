@@ -53,14 +53,10 @@ type Review struct {
 }
 
 // CreateReviewRequest — DTO для POST /api/v1/reviews.
-//
-// TODO: когда появится auth-слой, sender_id надо брать из JWT
-// (r.Context() → claims.sub), а из тела запроса удалить.
-// Сейчас оставлен в теле, чтобы можно было тестировать до auth.
+// SenderID берётся из JWT и в теле запроса не передается.
 type CreateReviewRequest struct {
-	KeyID    int64  `json:"key_id"      validate:"required,min=1"`
-	SenderID int64  `json:"sender_id"   validate:"required,min=1"`
-	Title    string `json:"title"       validate:"required,max=500"`
+	KeyID int64  `json:"key_id"      validate:"required,min=1"`
+	Title string `json:"title"       validate:"required,max=500"`
 	// Rating — от 1.0 до 5.0 с шагом 0.5 (шаг проверяет сервис).
 	Rating      float64 `json:"rating"      validate:"required,min=1,max=5"`
 	Description string  `json:"description" validate:"max=5000"`

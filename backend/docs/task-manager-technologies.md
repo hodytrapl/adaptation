@@ -2,9 +2,10 @@
 ## Технологии и архитектурные решения проекта
 
 **О документе:** какие технологии и подходы использованы, где они применяются и почему выбраны.
+**Актуальность:** обновлено 28.12.2026.
 
 **Версия документа:** 1.0
-**Дата:** 22.12.2026
+**Дата актуализации:** 28.12.2026
 
 ---
 
@@ -54,13 +55,21 @@
 | PostgreSQL | Реляционная СУБД | Все данные | Связи, ограничения, JSONB, частичные индексы |
 | chi | HTTP-роутер | Маршруты модулей | Совместим с `net/http`, группы и middleware |
 | go-chi/cors | Настройка CORS | `main.go` | Доступ фронтенда с другого origin |
-| pgx, lib/pq | Драйверы PostgreSQL | pgx в приложении, lib/pq в миграциях и массивах | Работа через `database/sql` |
+| pgx, lib/pq | Драйверы PostgreSQL | pgx в runtime, lib/pq в миграциях | Работа с PostgreSQL |
 | golang-migrate | Миграции схемы | Запуск сервера | Версионирование изменений базы |
 | golang-jwt | Токены JWT | `auth` | Проверка access-токена без хранения сессии |
 | bcrypt | Медленное хэширование | Пароли | Затрудняет перебор при утечке |
 | validator | Проверка структур по тегам | Обработчики | Правила рядом с полями |
 | godotenv | Чтение `.env` | `config` | Удобная локальная настройка |
 | Swagger (swag) | Описание API | `/swagger/` | Документация и проверка запросов из браузера |
+
+### Подключение к PostgreSQL
+
+Конфигурация поддерживает три режима:
+`direct`, `session pooler` и `transaction pooler`. Приложение выбирает URL по
+`DB_CONNECTION_MODE`; отдельный `MIGRATION_DATABASE_URL` используется для
+`golang-migrate`. Для transaction pooler миграции следует выполнять через
+direct/session-подключение, если DDL требует постоянной PostgreSQL-сессии.
 
 ## A. Авторизация и безопасность
 
@@ -146,7 +155,8 @@ if err := dec.Decode(&struct{}{}); err != io.EOF {
 CORS → RequestID → Logging → Recoverer → Timeout(60s) → BodyLimit(2MB) → модуль
 ```
 
-В `reviews` список и создание открыты, чтение, изменение, удаление и смена статуса требуют `feedback:write`, назначение и список модераторов — `feedback:admin`.
+Отзывы: публичный список только одобренных записей, создание требует JWT, модерация требует `reviews:write`.
+Предложения: чтение и изменение требуют `feedback:write`, назначение модератора и список модераторов требуют `feedback:admin`.
 
 **Почему.** Каждая обёртка делает одно дело. Порядок важен: идентификатор нужен логам, а логирование стоит снаружи `Recoverer`, чтобы записать ответ 500.
 
@@ -157,14 +167,14 @@ CORS → RequestID → Logging → Recoverer → Timeout(60s) → BodyLimit(2MB)
 **Описание.** Оптимистичная блокировка: строка обновляется, только если она всё ещё в ожидаемом состоянии.
 
 ```sql
-UPDATE reviews SET status_id = $1
+UPDATE feedback SET status_id = $1
 WHERE id = $2 AND status_id = $3
 RETURNING ...
 ```
 
-**Где применяется.** `reviews`: `UpdateStatus` и `Assign` (там ожидается статус `New`).
+**Где применяется.** `feedback.UpdateStatus` и `feedback.Assign`; в `reviews.UpdateStatus` используется тот же подход для модерации.
 
-**Почему.** Если двое одновременно меняют отзыв, второй не перезапишет первого молча, а получит 409. Это дешевле, чем `SELECT ... FOR UPDATE`. `UpdateStatus` при отсутствии обновлённой строки возвращает `ErrConcurrentModification` (или «не найдено»), а `Assign` — `ErrInvalidStatusChange`.
+**Почему.** Второе одновременное изменение не перезапишет первое молча. Это дешевле, чем `SELECT ... FOR UPDATE`. Наличие или отсутствие строки дополнительно проверяется для однозначного 404/409.
 
 ### 7. State Machine
 
@@ -179,15 +189,18 @@ var StatusTransitions = map[int64][]int64{
 }
 ```
 
-**Где применяется.** Смена статуса отзыва.
+**Где применяется.** Отдельные state machine-модули feedback и reviews.
 
-**Почему.** Нельзя перескочить из `New` в `Resolved` или «воскресить» завершённый отзыв. Переход в тот же статус тоже запрещён. Проверок три: допустим ли переход (`CanTransition`), есть ли право (`authorizeTransition`), не изменились ли данные (CAS).
+**Почему.** Нельзя перескочить терминальные состояния или «воскресить» завершённую запись.
+Переход в тот же статус запрещён. Проверки объединяют допустимый переход,
+право пользователя и CAS-конкурентность.
 
 ### 8. Upsert
 
 **Описание.** «Вставить или обновить» одной командой `ON CONFLICT ... DO UPDATE`.
 
-**Где применяется.** Занятость аудиторий (`room_id`, `date`) и добавление вопроса в FAQ (`question_id`).
+**Где применяется.** Совместимый PATCH занятости аудитории сохраняет запись по интервалу,
+а FAQ использует уникальный `question_id`.
 
 **Почему.** Одно обращение к базе без гонки между проверкой и вставкой. Побеждает последняя запись. Если должна побеждать первая, нужен `DO NOTHING`.
 
@@ -219,12 +232,13 @@ if assigneeID.Valid {
 **Описание.** Индекс только по строкам, подходящим под условие.
 
 ```sql
-CREATE INDEX idx_reviews_stale_notified
-  ON reviews(created_at)
-  WHERE status_id = 1 AND notified_at IS NULL;
+CREATE INDEX idx_feedback_stale_notified
+  ON feedback(status_id, created_at)
+  WHERE notified_at IS NULL;
 ```
 
-**Где применяется.** `idx_reviews_assignee`, `idx_reviews_resolved_by`, `idx_reviews_stale_notified`.
+**Где применяется.** Индексы назначений и решений feedback/reviews,
+а также поиск старых feedback-записей.
 
 **Почему.** Индекс меньше, а ежечасный поиск старых отзывов быстрее.
 
@@ -247,8 +261,8 @@ changeStatus (handler) → ChangeStatus (service) → UpdateStatus (store)
 **Описание.** Сервис зависит от интерфейса, а не от `pgStore`. Это паттерн Repository с внедрением зависимости через конструктор.
 
 ```go
-reviews.NewService(reviews.NewStore(db), notifier) // приложение
-NewService(newFakeStore(), nil)                    // тесты
+reviews.NewService(reviews.NewStore(db)) // приложение
+NewService(newFakeStore())               // тесты
 ```
 
 **Где применяется.** В модулях проекта.
@@ -261,7 +275,9 @@ NewService(newFakeStore(), nil)                    // тесты
 
 **Где применяется.** `CreateReviewRequest`, `UpdateReviewRequest`, `LoginRequest`, `CreateRoomRequest`, `ListResponse` и другие.
 
-**Почему.** Проверяются именно входящие поля, а клиент не может задать `ID` или `CreatedAt`. Указатели в запросах обновления отличают «не передано» от пустого значения. Исключение, которое стоит исправить: `CreateReviewRequest` принимает `sender_id` от клиента.
+**Почему.** Проверяются именно входящие поля, а клиент не может задать `ID` или `CreatedAt`.
+Указатели в запросах обновления отличают «не передано» от пустого значения.
+`sender_id` отзывов берётся из JWT и не находится в `CreateReviewRequest`.
 
 ### 15. Адаптер уведомлений
 
@@ -269,16 +285,17 @@ NewService(newFakeStore(), nil)                    // тесты
 
 ```go
 type Notifier interface {
-    ReviewCreated(ctx context.Context, r *Review) error
-    ReviewStale(ctx context.Context, r *Review) error
+    FeedbackCreated(ctx context.Context, f *Feedback) error
+    FeedbackStale(ctx context.Context, f *Feedback) error
 }
 
-reviews.NewService(reviewsStore, notify.NewReviewsAdapter(notifySvc))
+feedback.NewService(feedbackStore, notify.NewFeedbackAdapter(notifySvc))
 ```
 
 **Где применяется.** `notify/adapters.go`, сборка в `main.go`.
 
-**Почему.** `reviews` не зависит от `notify`, реализацию можно заменить. `ReviewCreated` пока ничего не делает.
+**Почему.** Модули не зависят от конкретного транспорта уведомлений.
+`FeedbackCreated` пока выполняет no-op, а stale-событие создаёт адресное уведомление.
 
 ### 16. Преобразование ошибок
 
@@ -343,7 +360,8 @@ request_id=09e64dcf... method=POST path=/api/v1/reviews/3/status status=500 byte
 
 ## E. Фронтенд
 
-Код фронтенда не был передан, поэтому этот раздел составлен по вашему описанию и с кодом не сверялся.
+Фронтенд находится в папке `frontend/`, использует статические HTML/CSS/JS
+и может запускаться через nginx в Docker Compose или локальный HTTP-сервер.
 
 ### 22. Маршрутизация в админ-панели
 

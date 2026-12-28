@@ -21,11 +21,12 @@ import (
 // fakeStore — in-memory реализация Store.
 // Позволяет тестировать service+handler без Postgres/Docker.
 type fakeStore struct {
-	mu       sync.Mutex
-	nextID   int64
-	items    map[int64]*Feedback
-	users    map[int64]*UserForAssign
-	notified map[int64]bool
+	mu        sync.Mutex
+	nextID    int64
+	items     map[int64]*Feedback
+	users     map[int64]*UserForAssign
+	notified  map[int64]bool
+	createErr error
 }
 
 var superClaims = &authz.Claims{UserID: 1, Role: "super-admin", Scopes: []string{"*:*"}}
@@ -72,6 +73,9 @@ func newFakeStore() *fakeStore {
 func (f *fakeStore) Create(_ context.Context, fb *Feedback) (*Feedback, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.createErr != nil {
+		return nil, f.createErr
+	}
 	cp := *fb
 	cp.ID = f.nextID
 	cp.CreatedAt = time.Now()
@@ -253,6 +257,52 @@ func TestCreateFeedback(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestCreateFeedbackStoreError(t *testing.T) {
+	store := newFakeStore()
+	store.createErr = errors.New("database unavailable")
+	svc := NewService(store, nil)
+	h := NewHandler(svc, noopVerifier{})
+
+	_, err := svc.Create(context.Background(), CreateFeedbackRequest{
+		KeyID: 1, SenderID: 1, Title: "T",
+	})
+	if err == nil {
+		t.Fatal("expected create error")
+	}
+	if !errors.Is(err, store.createErr) {
+		t.Fatalf("expected wrapped store error, got %v", err)
+	}
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/feedback",
+		bytes.NewBufferString(`{"key_id":1,"sender_id":1,"title":"T"}`))
+	req.Header.Set("Content-Type", "application/json")
+	root := chi.NewRouter()
+	root.Mount("/api/v1/feedback", h.Router())
+	root.ServeHTTP(rec, req)
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("want 500, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestAssignFeedbackRequiresClaims(t *testing.T) {
+	store := newFakeStore()
+	h := NewHandler(NewService(store, nil), noopVerifier{})
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/feedback/1/assign",
+		bytes.NewBufferString(`{"moderator_id":3}`))
+	req.Header.Set("Content-Type", "application/json")
+	rctx := chi.NewRouteContext()
+	rctx.URLParams.Add("id", "1")
+	req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
+
+	h.assign(rec, req)
+
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("want 401, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
 

@@ -207,33 +207,26 @@ const docTemplate = `{
                 }
             }
         },
-        "/events": {
+        "/feedback": {
             "get": {
-                "description": "Публичный список с фильтрацией по датам и пагинацией. Если передан ?upcoming=true и не задан from — подставляется текущее время.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
-                    "events"
+                    "feedback"
                 ],
-                "summary": "Список событий",
+                "summary": "Список предложений",
                 "parameters": [
                     {
-                        "type": "string",
-                        "description": "Начало диапазона (RFC3339 или YYYY-MM-DD)",
-                        "name": "from",
+                        "type": "integer",
+                        "description": "ID статуса",
+                        "name": "status_id",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "Конец диапазона (RFC3339 или YYYY-MM-DD). Для YYYY-MM-DD включает весь день.",
-                        "name": "to",
-                        "in": "query"
-                    },
-                    {
-                        "type": "boolean",
-                        "description": "Только будущие события (shorthand для from=now)",
-                        "name": "upcoming",
+                        "type": "integer",
+                        "description": "ID отправителя",
+                        "name": "sender_id",
                         "in": "query"
                     },
                     {
@@ -253,7 +246,45 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/events.ListResponse"
+                            "$ref": "#/definitions/feedback.ListResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Публичный роут (создание предложения доступно без авторизации).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "feedback"
+                ],
+                "summary": "Создать предложение",
+                "parameters": [
+                    {
+                        "description": "Данные предложения",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/feedback.CreateFeedbackRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/feedback.Feedback"
                         }
                     },
                     "400": {
@@ -269,45 +300,31 @@ const docTemplate = `{
                         }
                     }
                 }
-            },
-            "post": {
+            }
+        },
+        "/feedback/moderators": {
+            "get": {
                 "security": [
                     {
                         "BearerAuth": []
                     }
                 ],
-                "consumes": [
-                    "application/json"
-                ],
+                "description": "Возвращает пользователей с ролью moderator для селекта назначения.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
-                    "events"
+                    "feedback"
                 ],
-                "summary": "Создать событие",
-                "parameters": [
-                    {
-                        "description": "Данные события",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/events.CreateEventRequest"
-                        }
-                    }
-                ],
+                "summary": "Список модераторов",
                 "responses": {
-                    "201": {
-                        "description": "Created",
+                    "200": {
+                        "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/events.Event"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/middleware.ErrorResponse"
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/feedback.ModeratorDTO"
+                            }
                         }
                     },
                     "401": {
@@ -331,19 +348,24 @@ const docTemplate = `{
                 }
             }
         },
-        "/events/{id}": {
+        "/feedback/{id}": {
             "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
-                    "events"
+                    "feedback"
                 ],
-                "summary": "Карточка события",
+                "summary": "Предложение по ID",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "ID события",
+                        "description": "ID предложения",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -353,11 +375,23 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/events.Event"
+                            "$ref": "#/definitions/feedback.Feedback"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "$ref": "#/definitions/middleware.ErrorResponse"
                         }
@@ -383,13 +417,13 @@ const docTemplate = `{
                     }
                 ],
                 "tags": [
-                    "events"
+                    "feedback"
                 ],
-                "summary": "Удалить событие",
+                "summary": "Удалить предложение",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "ID события",
+                        "description": "ID предложения",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -444,13 +478,13 @@ const docTemplate = `{
                     "application/json"
                 ],
                 "tags": [
-                    "events"
+                    "feedback"
                 ],
-                "summary": "Обновить событие",
+                "summary": "Обновить предложение",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "ID события",
+                        "description": "ID предложения",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -461,7 +495,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/events.UpdateEventRequest"
+                            "$ref": "#/definitions/feedback.UpdateFeedbackRequest"
                         }
                     }
                 ],
@@ -469,7 +503,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/events.Event"
+                            "$ref": "#/definitions/feedback.Feedback"
                         }
                     },
                     "400": {
@@ -492,6 +526,168 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/feedback/{id}/assign": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "feedback"
+                ],
+                "summary": "Назначить модератора и перевести предложение в работу",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "ID предложения",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "ID модератора",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/feedback.AssignFeedbackRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/feedback.Feedback"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Предложение не в статусе New",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/feedback/{id}/status": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "feedback"
+                ],
+                "summary": "Сменить статус предложения",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "ID предложения",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Новый status_id",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/feedback.ChangeStatusRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/feedback.Feedback"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Недопустимый переход статуса",
                         "schema": {
                             "$ref": "#/definitions/middleware.ErrorResponse"
                         }
@@ -1410,7 +1606,12 @@ const docTemplate = `{
                 }
             },
             "post": {
-                "description": "Публичный роут (создание отзыва доступно без авторизации).",
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Только для авторизованных пользователей. Автор берётся из JWT.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1441,6 +1642,12 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/middleware.ErrorResponse"
                         }
@@ -2136,6 +2343,130 @@ const docTemplate = `{
                 }
             }
         },
+        "/rooms/{id}/book": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "rooms"
+                ],
+                "summary": "Арендовать аудиторию",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "ID комнаты",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Интервал аренды RFC3339",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/rooms.BookRoomRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/rooms.Booking"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/rooms/{id}/bookings/{booking_id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "rooms"
+                ],
+                "summary": "Отменить аренду аудитории",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "ID комнаты",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "UUID брони",
+                        "name": "booking_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/rooms.Booking"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/teachers": {
             "get": {
                 "produces": [
@@ -2156,12 +2487,6 @@ const docTemplate = `{
                         "type": "string",
                         "description": "Поиск по ФИО",
                         "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "ID комнаты",
-                        "name": "room_id",
                         "in": "query"
                     },
                     {
@@ -2896,29 +3221,49 @@ const docTemplate = `{
                 }
             }
         },
-        "events.CreateEventRequest": {
+        "feedback.AssignFeedbackRequest": {
             "type": "object",
             "required": [
-                "date_started",
+                "moderator_id"
+            ],
+            "properties": {
+                "moderator_id": {
+                    "type": "integer",
+                    "minimum": 1
+                }
+            }
+        },
+        "feedback.ChangeStatusRequest": {
+            "type": "object",
+            "required": [
+                "status_id"
+            ],
+            "properties": {
+                "status_id": {
+                    "type": "integer",
+                    "minimum": 1
+                }
+            }
+        },
+        "feedback.CreateFeedbackRequest": {
+            "type": "object",
+            "required": [
+                "key_id",
+                "sender_id",
                 "title"
             ],
             "properties": {
-                "date_started": {
-                    "type": "string"
-                },
                 "description": {
                     "type": "string",
                     "maxLength": 5000
                 },
-                "duration_seconds": {
-                    "description": "до 1 года",
+                "key_id": {
                     "type": "integer",
-                    "maximum": 31536000,
-                    "minimum": 0
+                    "minimum": 1
                 },
-                "place": {
-                    "type": "string",
-                    "maxLength": 500
+                "sender_id": {
+                    "type": "integer",
+                    "minimum": 1
                 },
                 "title": {
                     "type": "string",
@@ -2926,39 +3271,54 @@ const docTemplate = `{
                 }
             }
         },
-        "events.Event": {
+        "feedback.Feedback": {
             "type": "object",
             "properties": {
-                "created_at": {
+                "assigned_at": {
                     "type": "string"
                 },
-                "date_started": {
+                "assignee_id": {
+                    "type": "integer"
+                },
+                "created_at": {
                     "type": "string"
                 },
                 "description": {
                     "type": "string"
                 },
-                "duration_seconds": {
-                    "type": "integer"
-                },
                 "id": {
                     "type": "integer"
                 },
-                "place": {
+                "key_id": {
+                    "type": "integer"
+                },
+                "resolved_at": {
                     "type": "string"
+                },
+                "resolved_by": {
+                    "type": "integer"
+                },
+                "sender_id": {
+                    "type": "integer"
+                },
+                "sender_name": {
+                    "type": "string"
+                },
+                "status_id": {
+                    "type": "integer"
                 },
                 "title": {
                     "type": "string"
                 }
             }
         },
-        "events.ListResponse": {
+        "feedback.ListResponse": {
             "type": "object",
             "properties": {
                 "items": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/events.Event"
+                        "$ref": "#/definitions/feedback.Feedback"
                     }
                 },
                 "limit": {
@@ -2972,24 +3332,23 @@ const docTemplate = `{
                 }
             }
         },
-        "events.UpdateEventRequest": {
+        "feedback.ModeratorDTO": {
             "type": "object",
             "properties": {
-                "date_started": {
-                    "type": "string"
+                "id": {
+                    "type": "integer"
                 },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "feedback.UpdateFeedbackRequest": {
+            "type": "object",
+            "properties": {
                 "description": {
                     "type": "string",
                     "maxLength": 5000
-                },
-                "duration_seconds": {
-                    "type": "integer",
-                    "maximum": 31536000,
-                    "minimum": 0
-                },
-                "place": {
-                    "type": "string",
-                    "maxLength": 500
                 },
                 "title": {
                     "type": "string",
@@ -3236,7 +3595,7 @@ const docTemplate = `{
             "type": "object",
             "required": [
                 "key_id",
-                "sender_id",
+                "rating",
                 "title"
             ],
             "properties": {
@@ -3248,8 +3607,10 @@ const docTemplate = `{
                     "type": "integer",
                     "minimum": 1
                 },
-                "sender_id": {
-                    "type": "integer",
+                "rating": {
+                    "description": "Rating — от 1.0 до 5.0 с шагом 0.5 (шаг проверяет сервис).",
+                    "type": "number",
+                    "maximum": 5,
                     "minimum": 1
                 },
                 "title": {
@@ -3293,8 +3654,20 @@ const docTemplate = `{
                 "key_id": {
                     "type": "integer"
                 },
+                "moderated_at": {
+                    "type": "string"
+                },
+                "moderated_by": {
+                    "type": "integer"
+                },
+                "rating": {
+                    "type": "number"
+                },
                 "sender_id": {
                     "type": "integer"
+                },
+                "sender_name": {
+                    "type": "string"
                 },
                 "status_id": {
                     "type": "integer"
@@ -3320,6 +3693,12 @@ const docTemplate = `{
         "rooms.Availability": {
             "type": "object",
             "properties": {
+                "bookings": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/rooms.Booking"
+                    }
+                },
                 "date": {
                     "description": "YYYY-MM-DD",
                     "type": "string"
@@ -3350,6 +3729,50 @@ const docTemplate = `{
                 "StatusFree",
                 "StatusBusy"
             ]
+        },
+        "rooms.BookRoomRequest": {
+            "type": "object",
+            "required": [
+                "end_at",
+                "start_at"
+            ],
+            "properties": {
+                "end_at": {
+                    "type": "string"
+                },
+                "start_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "rooms.Booking": {
+            "type": "object",
+            "properties": {
+                "booked_by": {
+                    "type": "integer"
+                },
+                "booking_id": {
+                    "type": "string"
+                },
+                "end_at": {
+                    "type": "string"
+                },
+                "room_id": {
+                    "type": "integer"
+                },
+                "start_at": {
+                    "type": "string"
+                },
+                "status": {
+                    "$ref": "#/definitions/rooms.AvailabilityStatus"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "updated_by": {
+                    "type": "integer"
+                }
+            }
         },
         "rooms.CreateRoomRequest": {
             "type": "object",
@@ -3539,10 +3962,6 @@ const docTemplate = `{
                     "type": "string",
                     "maxLength": 255
                 },
-                "room_id": {
-                    "type": "integer",
-                    "minimum": 1
-                },
                 "user_id": {
                     "type": "integer",
                     "minimum": 1
@@ -3569,20 +3988,6 @@ const docTemplate = `{
                 }
             }
         },
-        "teachers.RoomRef": {
-            "type": "object",
-            "properties": {
-                "building": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "number": {
-                    "type": "string"
-                }
-            }
-        },
         "teachers.Teacher": {
             "type": "object",
             "properties": {
@@ -3606,9 +4011,6 @@ const docTemplate = `{
                 },
                 "position": {
                     "type": "string"
-                },
-                "room": {
-                    "$ref": "#/definitions/teachers.RoomRef"
                 },
                 "user_id": {
                     "type": "integer"
@@ -3637,7 +4039,7 @@ const docTemplate = `{
                     "type": "string",
                     "maxLength": 255
                 },
-                "room_id": {
+                "user_id": {
                     "description": "0 → отвязать",
                     "type": "integer"
                 }

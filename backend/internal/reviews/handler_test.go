@@ -21,15 +21,17 @@ import (
 // fakeStore — in-memory реализация Store.
 // Позволяет тестировать service+handler без Postgres/Docker.
 type fakeStore struct {
-	mu     sync.Mutex
-	nextID int64
-	items  map[int64]*Review
+	mu        sync.Mutex
+	nextID    int64
+	items     map[int64]*Review
+	createErr error
 }
 
 var superClaims = &authz.Claims{UserID: 1, Role: "super-admin", Scopes: []string{"*:*"}}
 var adminClaims = &authz.Claims{UserID: 2, Role: "admin", Scopes: []string{"reviews:admin"}}
 var moderatorClaims = &authz.Claims{UserID: 3, Role: "moderator", Scopes: []string{"reviews:read", "reviews:write"}}
 var feedbackOnlyClaims = &authz.Claims{UserID: 4, Role: "moderator", Scopes: []string{"feedback:write"}}
+var clientClaims = &authz.Claims{UserID: 5, Role: "client"}
 
 type noopVerifier struct {
 	claims *authz.Claims
@@ -60,6 +62,9 @@ func newFakeStore() *fakeStore {
 func (f *fakeStore) Create(_ context.Context, r *Review) (*Review, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.createErr != nil {
+		return nil, f.createErr
+	}
 	cp := *r
 	cp.ID = f.nextID
 	cp.CreatedAt = time.Now()
@@ -156,8 +161,9 @@ func (f *fakeStore) Delete(_ context.Context, id int64) error {
 func setupTestRouter(t *testing.T) http.Handler {
 	t.Helper()
 
-	svc := NewService(newFakeStore())
-	handler := NewHandler(svc, noopVerifier{})
+	store := newFakeStore()
+	svc := NewService(store)
+	handler := NewHandler(svc, noopVerifier{claims: clientClaims})
 
 	// Router() локальный (без префикса), поэтому в тестах монтируем
 	// его под тот же префикс, что и в main.
@@ -186,7 +192,7 @@ func TestCreateReview(t *testing.T) {
 	}{
 		{
 			name:     "success",
-			payload:  `{"key_id":1,"sender_id":1,"rating":4.5,"title":"Test","description":"desc"}`,
+			payload:  `{"key_id":1,"rating":4.5,"title":"Test","description":"desc"}`,
 			expected: http.StatusCreated,
 		},
 		{
@@ -196,27 +202,32 @@ func TestCreateReview(t *testing.T) {
 		},
 		{
 			name:     "missing title",
-			payload:  `{"key_id":1,"sender_id":1}`,
+			payload:  `{"key_id":1}`,
 			expected: http.StatusBadRequest,
 		},
 		{
 			name:     "missing rating",
-			payload:  `{"key_id":1,"sender_id":1,"title":"T"}`,
+			payload:  `{"key_id":1,"title":"T"}`,
 			expected: http.StatusBadRequest,
 		},
 		{
 			name:     "rating out of range",
-			payload:  `{"key_id":1,"sender_id":1,"title":"T","rating":6}`,
+			payload:  `{"key_id":1,"title":"T","rating":6}`,
 			expected: http.StatusBadRequest,
 		},
 		{
 			name:     "rating wrong step",
-			payload:  `{"key_id":1,"sender_id":1,"title":"T","rating":4.3}`,
+			payload:  `{"key_id":1,"title":"T","rating":4.3}`,
 			expected: http.StatusBadRequest,
 		},
 		{
 			name:     "unknown field",
-			payload:  `{"key_id":1,"sender_id":1,"rating":4.5,"title":"T","bogus":"x"}`,
+			payload:  `{"key_id":1,"rating":4.5,"title":"T","bogus":"x"}`,
+			expected: http.StatusBadRequest,
+		},
+		{
+			name:     "sender id from jwt only",
+			payload:  `{"key_id":1,"sender_id":999,"rating":4.5,"title":"T"}`,
 			expected: http.StatusBadRequest,
 		},
 	}
@@ -238,8 +249,80 @@ func TestCreateReview(t *testing.T) {
 				if r.StatusID != StatusNew {
 					t.Errorf("expected initial status new (%d), got %d", StatusNew, r.StatusID)
 				}
+				if r.SenderID != clientClaims.UserID {
+					t.Errorf("expected sender_id from JWT (%d), got %d", clientClaims.UserID, r.SenderID)
+				}
 			}
 		})
+	}
+}
+
+func TestCreateReviewRequiresAuthentication(t *testing.T) {
+	svc := NewService(newFakeStore())
+	h := NewHandler(svc, noopVerifier{})
+	root := chi.NewRouter()
+	root.Mount("/api/v1/reviews", h.Router())
+
+	rec := doJSON(t, root, http.MethodPost, "/api/v1/reviews",
+		`{"key_id":1,"title":"T","rating":4.5}`)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("want 401, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestCreateReviewStoreError(t *testing.T) {
+	store := newFakeStore()
+	store.createErr = errors.New("database unavailable")
+	svc := NewService(store)
+
+	_, err := svc.Create(context.Background(), clientClaims.UserID, CreateReviewRequest{
+		KeyID: 1, Title: "T", Rating: 4.5,
+	})
+	if err == nil {
+		t.Fatal("expected create error")
+	}
+	if !errors.Is(err, store.createErr) {
+		t.Fatalf("expected wrapped store error, got %v", err)
+	}
+
+	h := NewHandler(svc, noopVerifier{claims: clientClaims})
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/reviews",
+		bytes.NewBufferString(`{"key_id":1,"title":"T","rating":4.5}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer any")
+	root := chi.NewRouter()
+	root.Mount("/api/v1/reviews", h.Router())
+	root.ServeHTTP(rec, req)
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("want 500, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestUpdateReviewReloadsSenderName(t *testing.T) {
+	router, store := setupRouterWithClaims(t, moderatorClaims)
+	created, err := store.Create(context.Background(), &Review{
+		KeyID: 1, SenderID: 100, SenderName: "Sender", Title: "Old", StatusID: StatusNew,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	rec := doJSON(t, router, http.MethodPatch,
+		fmt.Sprintf("/api/v1/reviews/%d", created.ID),
+		`{"title":"New","description":"Updated"}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("want 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var got Review
+	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Title != "New" || got.Description != "Updated" {
+		t.Errorf("update fields not applied: %+v", got)
+	}
+	if got.SenderName != "Sender" {
+		t.Errorf("sender_name lost after update: %+v", got)
 	}
 }
 
@@ -286,7 +369,7 @@ func TestList(t *testing.T) {
 	router, _ := setupRouterWithClaims(t, moderatorClaims)
 	for i := 0; i < 3; i++ {
 		rec := doJSON(t, router, http.MethodPost, "/api/v1/reviews",
-			fmt.Sprintf(`{"key_id":%d,"sender_id":1,"rating":4.5,"title":"T%d"}`, i+1, i+1))
+			fmt.Sprintf(`{"key_id":%d,"rating":4.5,"title":"T%d"}`, i+1, i+1))
 		if rec.Code != http.StatusCreated {
 			t.Fatalf("setup item %d: %d %s", i, rec.Code, rec.Body.String())
 		}

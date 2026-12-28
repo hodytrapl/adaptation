@@ -15,8 +15,6 @@ import (
 	"github.com/golang-migrate/migrate/v4/database/postgres"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 
-	// Регистрируем database/sql-драйвер под именем "pgx".
-	// Если у тебя уже используется pgx в других слоях — импорт можно вынести в один файл пакета.
 	_ "github.com/lib/pq"
 )
 

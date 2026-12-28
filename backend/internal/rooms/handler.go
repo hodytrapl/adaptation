@@ -53,6 +53,13 @@ func (h *Handler) Router() http.Handler {
 	r.Get("/{id}", h.get)
 	r.Get("/{id}/availability", h.getAvailability)
 
+	r.Group(func(r chi.Router) {
+		r.Use(appMiddleware.AuthMiddleware(h.authVerifier))
+		r.Post("/{id}/book", h.book)
+		r.Delete("/{id}/bookings/{booking_id}", h.cancelBooking)
+		r.Delete("/{id}/availability/{booking_id}", h.cancelBooking)
+	})
+
 	// Мутации: admin (map:admin) или moderator (map:write).
 	r.Group(func(r chi.Router) {
 		r.Use(appMiddleware.AuthMiddleware(h.authVerifier))
@@ -303,6 +310,125 @@ func (h *Handler) getAvailability(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = json.NewEncoder(w).Encode(a)
+}
+
+// BookRoom godoc
+// @Summary      Арендовать аудиторию
+// @Tags         rooms
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id       path  int                    true "ID комнаты"
+// @Param        request  body  rooms.BookRoomRequest  true "Интервал аренды RFC3339"
+// @Success      201      {object} rooms.Booking
+// @Failure      400      {object} middleware.ErrorResponse
+// @Failure      401      {object} middleware.ErrorResponse
+// @Failure      404      {object} middleware.ErrorResponse
+// @Failure      409      {object} middleware.ErrorResponse
+// @Router       /rooms/{id}/book [post]
+func (h *Handler) book(w http.ResponseWriter, r *http.Request) {
+	id, ok := h.parseID(w, r)
+	if !ok {
+		return
+	}
+	var req BookRoomRequest
+	if err := decodeJSONStrict(r, &req); err != nil {
+		h.writeDecodeError(w, r, err)
+		return
+	}
+	if err := h.validate.Struct(req); err != nil {
+		appMiddleware.WriteError(w, r, http.StatusBadRequest, "validation_error",
+			"Validation failed", validationDetails(err))
+		return
+	}
+	startAt, err := time.Parse(time.RFC3339, req.StartAt)
+	if err != nil {
+		appMiddleware.WriteError(w, r, http.StatusBadRequest, "bad_request",
+			"Invalid start_at (expected RFC3339)", nil)
+		return
+	}
+	endAt, err := time.Parse(time.RFC3339, req.EndAt)
+	if err != nil {
+		appMiddleware.WriteError(w, r, http.StatusBadRequest, "bad_request",
+			"Invalid end_at (expected RFC3339)", nil)
+		return
+	}
+	claims, ok := appMiddleware.ClaimsFrom(r.Context())
+	if !ok || claims == nil {
+		appMiddleware.WriteError(w, r, http.StatusUnauthorized, "unauthorized",
+			"Authentication required", nil)
+		return
+	}
+
+	booking, err := h.svc.Book(r.Context(), id, startAt, endAt, claims)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrInvalidBooking):
+			appMiddleware.WriteError(w, r, http.StatusBadRequest, "invalid_booking", err.Error(), nil)
+		case errors.Is(err, ErrBookingConflict):
+			appMiddleware.WriteError(w, r, http.StatusConflict, "booking_conflict",
+				"Room is already booked for this interval", nil)
+		case errors.Is(err, ErrNotFound):
+			appMiddleware.WriteError(w, r, http.StatusNotFound, "not_found", "Room not found", nil)
+		default:
+			log.Printf("request_id=%s book room error: %v", appMiddleware.GetRequestID(r.Context()), err)
+			appMiddleware.WriteError(w, r, http.StatusInternalServerError, "internal",
+				"Failed to book room", nil)
+		}
+		return
+	}
+	w.WriteHeader(http.StatusCreated)
+	_ = json.NewEncoder(w).Encode(booking)
+}
+
+// CancelRoomBooking godoc
+// @Summary      Отменить аренду аудитории
+// @Tags         rooms
+// @Security     BearerAuth
+// @Param        id          path  int    true "ID комнаты"
+// @Param        booking_id  path  string true "UUID брони"
+// @Success      200         {object} rooms.Booking
+// @Failure      401         {object} middleware.ErrorResponse
+// @Failure      403         {object} middleware.ErrorResponse
+// @Failure      404         {object} middleware.ErrorResponse
+// @Router       /rooms/{id}/bookings/{booking_id} [delete]
+func (h *Handler) cancelBooking(w http.ResponseWriter, r *http.Request) {
+	id, ok := h.parseID(w, r)
+	if !ok {
+		return
+	}
+	bookingID := chi.URLParam(r, "booking_id")
+	if bookingID == "" {
+		appMiddleware.WriteError(w, r, http.StatusBadRequest, "bad_request",
+			"Invalid booking_id", nil)
+		return
+	}
+	claims, ok := appMiddleware.ClaimsFrom(r.Context())
+	if !ok || claims == nil {
+		appMiddleware.WriteError(w, r, http.StatusUnauthorized, "unauthorized",
+			"Authentication required", nil)
+		return
+	}
+
+	booking, err := h.svc.CancelBooking(r.Context(), id, bookingID, claims)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrBookingForbidden):
+			appMiddleware.WriteError(w, r, http.StatusForbidden, "forbidden",
+				"Only the owner or an administrator can cancel this booking", nil)
+		case errors.Is(err, ErrBookingNotFound):
+			appMiddleware.WriteError(w, r, http.StatusNotFound, "not_found", "Booking not found", nil)
+		case errors.Is(err, ErrNotFound):
+			appMiddleware.WriteError(w, r, http.StatusNotFound, "not_found", "Room not found", nil)
+		default:
+			log.Printf("request_id=%s cancel room booking error: %v",
+				appMiddleware.GetRequestID(r.Context()), err)
+			appMiddleware.WriteError(w, r, http.StatusInternalServerError, "internal",
+				"Failed to cancel booking", nil)
+		}
+		return
+	}
+	_ = json.NewEncoder(w).Encode(booking)
 }
 
 // SetRoomAvailability godoc

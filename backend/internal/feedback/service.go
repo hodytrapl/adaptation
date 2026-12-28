@@ -66,6 +66,9 @@ func (s *Service) Create(ctx context.Context, req CreateFeedbackRequest) (*Feedb
 		StatusID:    StatusNew,
 	}
 	created, err := s.store.Create(ctx, fb)
+	if err != nil {
+		return nil, fmt.Errorf("create feedback: %w", err)
+	}
 	full, err := s.store.GetByID(ctx, created.ID)
 	if err != nil {
 		return nil, fmt.Errorf("reload after create: %w", err)

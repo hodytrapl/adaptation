@@ -4,14 +4,17 @@ import (
 	"log"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/joho/godotenv"
 )
 
 type Config struct {
-	Port        string
-	DatabaseURL string
+	Port                   string
+	DatabaseURL            string
+	MigrationDatabaseURL   string
+	DatabaseConnectionMode string
 
 	MigrateTimeout  time.Duration
 	MigrationsTable string
@@ -26,9 +29,19 @@ func Load() *Config {
 		log.Println("Файл .env не найден, используются системные переменные")
 	}
 
+	connectionMode := getEnv("DB_CONNECTION_MODE", "direct")
+	switch connectionMode {
+	case "direct", "pooler", "transaction":
+	default:
+		log.Fatalf("DB_CONNECTION_MODE must be direct, pooler or transaction")
+	}
+	databaseURL, migrationDatabaseURL := resolveDatabaseURLs(connectionMode)
+
 	cfg := &Config{
-		Port:        getEnv("HTTP_PORT", "8080"),
-		DatabaseURL: getEnv("DATABASE_URL", ""),
+		Port:                   getEnv("HTTP_PORT", "8080"),
+		DatabaseURL:            databaseURL,
+		MigrationDatabaseURL:   migrationDatabaseURL,
+		DatabaseConnectionMode: connectionMode,
 
 		MigrateTimeout:  getDuration("MIGRATE_TIMEOUT", 30*time.Second),
 		MigrationsTable: getEnv("MIGRATIONS_TABLE", "schema_migrations"),
@@ -43,6 +56,57 @@ func Load() *Config {
 	}
 
 	return cfg
+}
+
+func resolveDatabaseURLs(mode string) (string, string) {
+	directURL := getEnv("DIRECT_DATABASE_URL", getEnv("DATABASE_URL", ""))
+	poolerURL := getEnv("POOL_DATABASE_URL", "")
+	transactionURL := getEnv("TRANSACTION_DATABASE_URL", "")
+	migrationURL := getEnv("MIGRATION_DATABASE_URL", "")
+
+	var databaseURL string
+	switch mode {
+	case "pooler":
+		databaseURL = poolerURL
+		if !isUsableDatabaseURL(databaseURL) {
+			databaseURL = directURL
+		}
+	case "transaction":
+		databaseURL = transactionURL
+		if !isUsableDatabaseURL(databaseURL) {
+			if isUsableDatabaseURL(directURL) {
+				databaseURL = directURL
+			} else {
+				databaseURL = poolerURL
+			}
+		}
+	default:
+		databaseURL = directURL
+	}
+
+	if !isUsableDatabaseURL(migrationURL) {
+		if mode == "pooler" && isUsableDatabaseURL(poolerURL) {
+			migrationURL = poolerURL
+		} else if mode == "transaction" && isUsableDatabaseURL(directURL) {
+			migrationURL = directURL
+		} else if isUsableDatabaseURL(directURL) {
+			migrationURL = directURL
+		} else {
+			migrationURL = databaseURL
+		}
+	}
+	return databaseURL, migrationURL
+}
+
+func isUsableDatabaseURL(dsn string) bool {
+	dsn = strings.TrimSpace(dsn)
+	if dsn == "" {
+		return false
+	}
+	return !strings.Contains(dsn, "[HOST]") &&
+		!strings.Contains(dsn, "[PASSWORD]") &&
+		!strings.Contains(dsn, "[PROJECT_REF]") &&
+		!strings.Contains(dsn, "[REGION]")
 }
 
 func getEnv(k, def string) string {

@@ -24,6 +24,9 @@ type Store interface {
 
 	GetAvailability(ctx context.Context, roomID int64, date time.Time) (*Availability, error)
 	SetAvailability(ctx context.Context, roomID int64, date time.Time, status AvailabilityStatus, updatedBy int64) (*Availability, error)
+	Book(ctx context.Context, roomID int64, startAt, endAt time.Time, bookedBy int64) (*Booking, error)
+	GetBooking(ctx context.Context, roomID int64, bookingID string) (*Booking, error)
+	CancelBooking(ctx context.Context, roomID int64, bookingID string, updatedBy int64) (*Booking, error)
 }
 
 type pgStore struct{ db *sql.DB }
@@ -174,52 +177,165 @@ func (s *pgStore) Delete(ctx context.Context, id int64) error {
 	return nil
 }
 
-// GetAvailability: если строки нет — ErrAvailabilityNotFound (сервис превратит в free).
+// GetAvailability возвращает активные брони комнаты на указанную дату.
 func (s *pgStore) GetAvailability(ctx context.Context, roomID int64, date time.Time) (*Availability, error) {
+	start := time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, time.UTC)
+	end := start.Add(24 * time.Hour)
 	const q = `
-		SELECT room_id, date, status, updated_at
+		SELECT booking_id::text, room_id, start_at, end_at, status,
+		       booked_by, updated_by, updated_at
 		FROM room_availability
-		WHERE room_id = $1 AND date = $2
+		WHERE room_id = $1 AND status = 'busy'
+		  AND tstzrange(start_at, end_at, '[)') && tstzrange($2, $3, '[)')
+		ORDER BY start_at
 	`
-	var (
-		a  Availability
-		d  time.Time
-		st string
-	)
-	err := s.db.QueryRowContext(ctx, q, roomID, date).Scan(&a.RoomID, &d, &st, &a.UpdatedAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrAvailabilityNotFound
-	}
+	rows, err := s.db.QueryContext(ctx, q, roomID, start, end)
 	if err != nil {
 		return nil, fmt.Errorf("get availability: %w", err)
 	}
-	a.Date = d.Format("2006-01-02")
-	a.Status = AvailabilityStatus(st)
-	return &a, nil
+	defer rows.Close()
+
+	a := &Availability{RoomID: roomID, Date: date.Format("2006-01-02"), Status: StatusFree,
+		UpdatedAt: time.Now()}
+	a.Bookings = make([]Booking, 0)
+	for rows.Next() {
+		var b Booking
+		var bookedBy, updatedBy sql.NullInt64
+		if err := rows.Scan(&b.BookingID, &b.RoomID, &b.StartAt, &b.EndAt, &b.Status,
+			&bookedBy, &updatedBy, &b.UpdatedAt); err != nil {
+			return nil, fmt.Errorf("scan availability: %w", err)
+		}
+		if bookedBy.Valid {
+			b.BookedBy = &bookedBy.Int64
+		}
+		if updatedBy.Valid {
+			b.UpdatedBy = &updatedBy.Int64
+		}
+		a.Bookings = append(a.Bookings, b)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("availability rows: %w", err)
+	}
+	if len(a.Bookings) > 0 {
+		a.Status = StatusBusy
+		a.UpdatedAt = a.Bookings[len(a.Bookings)-1].UpdatedAt
+	}
+	return a, nil
 }
 
-// SetAvailability — upsert. updated_by=0 превращаем в NULL.
+// SetAvailability оставлен для совместимости старого PATCH-контракта.
 func (s *pgStore) SetAvailability(ctx context.Context, roomID int64, date time.Time, status AvailabilityStatus, updatedBy int64) (*Availability, error) {
-	const q = `
-		INSERT INTO room_availability (room_id, date, status, updated_by)
-		VALUES ($1, $2, $3, NULLIF($4, 0))
-		ON CONFLICT (room_id, date)
-		DO UPDATE SET status     = EXCLUDED.status,
-		              updated_by = EXCLUDED.updated_by,
-		              updated_at = now()
-		RETURNING room_id, date, status, updated_at
-	`
-	var (
-		a  Availability
-		d  time.Time
-		st string
-	)
-	err := s.db.QueryRowContext(ctx, q, roomID, date, string(status), updatedBy).
-		Scan(&a.RoomID, &d, &st, &a.UpdatedAt)
-	if err != nil {
-		return nil, fmt.Errorf("set availability: %w", err)
+	if status == StatusFree {
+		_, err := s.db.ExecContext(ctx, `
+			UPDATE room_availability
+			SET status = 'free', updated_by = NULLIF($2, 0), updated_at = now()
+			WHERE room_id = $1 AND status = 'busy'
+			  AND start_at >= $3 AND start_at < $4
+		`, roomID, updatedBy, date, date.Add(24*time.Hour))
+		if err != nil {
+			return nil, fmt.Errorf("set availability free: %w", err)
+		}
+	} else {
+		const q = `
+			INSERT INTO room_availability
+				(room_id, start_at, end_at, status, booked_by, updated_by)
+			VALUES ($1, $2, $3, 'busy', NULLIF($4, 0), NULLIF($4, 0))
+		`
+		if _, err := s.db.ExecContext(ctx, q,
+			roomID, date.Add(9*time.Hour), date.Add(10*time.Hour), updatedBy); err != nil {
+			return nil, fmt.Errorf("set availability busy: %w", err)
+		}
 	}
-	a.Date = d.Format("2006-01-02")
-	a.Status = AvailabilityStatus(st)
-	return &a, nil
+	return s.GetAvailability(ctx, roomID, date)
+}
+
+func (s *pgStore) Book(ctx context.Context, roomID int64, startAt, endAt time.Time, bookedBy int64) (*Booking, error) {
+	const q = `
+		INSERT INTO room_availability
+			(room_id, start_at, end_at, status, booked_by, updated_by)
+		VALUES ($1, $2, $3, 'busy', $4, $4)
+		RETURNING booking_id::text, room_id, start_at, end_at, status, booked_by, updated_by, updated_at
+	`
+	var b Booking
+	var booked, updated sql.NullInt64
+	err := s.db.QueryRowContext(ctx, q, roomID, startAt, endAt, bookedBy).
+		Scan(&b.BookingID, &b.RoomID, &b.StartAt, &b.EndAt, &b.Status,
+			&booked, &updated, &b.UpdatedAt)
+	if err != nil {
+		var pgErr interface{ SQLState() string }
+		if errors.As(err, &pgErr) && pgErr.SQLState() == "23P01" {
+			return nil, ErrBookingConflict
+		}
+		if isSQLState(err, "23514") {
+			return nil, ErrInvalidBooking
+		}
+		return nil, fmt.Errorf("book room: %w", err)
+	}
+	if booked.Valid {
+		b.BookedBy = &booked.Int64
+	}
+	if updated.Valid {
+		b.UpdatedBy = &updated.Int64
+	}
+	return &b, nil
+}
+
+func (s *pgStore) GetBooking(ctx context.Context, roomID int64, bookingID string) (*Booking, error) {
+	const q = `
+		SELECT booking_id::text, room_id, start_at, end_at, status,
+		       booked_by, updated_by, updated_at
+		FROM room_availability
+		WHERE room_id = $1 AND booking_id::text = $2
+	`
+	var b Booking
+	var booked, updated sql.NullInt64
+	err := s.db.QueryRowContext(ctx, q, roomID, bookingID).
+		Scan(&b.BookingID, &b.RoomID, &b.StartAt, &b.EndAt, &b.Status,
+			&booked, &updated, &b.UpdatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrBookingNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get booking: %w", err)
+	}
+	if booked.Valid {
+		b.BookedBy = &booked.Int64
+	}
+	if updated.Valid {
+		b.UpdatedBy = &updated.Int64
+	}
+	return &b, nil
+}
+
+func (s *pgStore) CancelBooking(ctx context.Context, roomID int64, bookingID string, updatedBy int64) (*Booking, error) {
+	const q = `
+		UPDATE room_availability
+		SET status = 'free', updated_by = $3, updated_at = now()
+		WHERE room_id = $1 AND booking_id::text = $2 AND status = 'busy'
+		RETURNING booking_id::text, room_id, start_at, end_at, status,
+		          booked_by, updated_by, updated_at
+	`
+	var b Booking
+	var booked, updated sql.NullInt64
+	err := s.db.QueryRowContext(ctx, q, roomID, bookingID, updatedBy).
+		Scan(&b.BookingID, &b.RoomID, &b.StartAt, &b.EndAt, &b.Status,
+			&booked, &updated, &b.UpdatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrBookingNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("cancel booking: %w", err)
+	}
+	if booked.Valid {
+		b.BookedBy = &booked.Int64
+	}
+	if updated.Valid {
+		b.UpdatedBy = &updated.Int64
+	}
+	return &b, nil
+}
+
+func isSQLState(err error, state string) bool {
+	var pgErr interface{ SQLState() string }
+	return errors.As(err, &pgErr) && pgErr.SQLState() == state
 }

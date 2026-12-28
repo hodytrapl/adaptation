@@ -34,19 +34,23 @@ func NewService(store Store) *Service {
 	return &Service{store: store}
 }
 
-func (s *Service) Create(ctx context.Context, req CreateReviewRequest) (*Review, error) {
+func (s *Service) Create(ctx context.Context, senderID int64, req CreateReviewRequest) (*Review, error) {
 	if math.Mod(req.Rating*2, 1) != 0 {
 		return nil, ErrInvalidRating
 	}
 	r := &Review{
 		KeyID:       req.KeyID,
-		SenderID:    req.SenderID,
+		SenderID:    senderID,
 		Title:       req.Title,
 		Rating:      req.Rating,
 		Description: req.Description,
 		StatusID:    StatusNew,
 	}
-	return s.store.Create(ctx, r)
+	created, err := s.store.Create(ctx, r)
+	if err != nil {
+		return nil, fmt.Errorf("create review: %w", err)
+	}
+	return created, nil
 }
 
 func (s *Service) Get(ctx context.Context, id int64) (*Review, error) {
@@ -94,7 +98,10 @@ func (s *Service) Update(ctx context.Context, id int64, req UpdateReviewRequest)
 	if req.Description != nil {
 		cur.Description = *req.Description
 	}
-	return s.store.Update(ctx, cur)
+	if _, err := s.store.Update(ctx, cur); err != nil {
+		return nil, err
+	}
+	return s.store.GetByID(ctx, id)
 }
 
 // ChangeStatus — модерация: единственный способ менять статус.

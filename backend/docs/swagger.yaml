@@ -58,50 +58,73 @@ definitions:
         description: '"Bearer"'
         type: string
     type: object
-  events.CreateEventRequest:
+  feedback.AssignFeedbackRequest:
     properties:
-      date_started:
-        type: string
+      moderator_id:
+        minimum: 1
+        type: integer
+    required:
+    - moderator_id
+    type: object
+  feedback.ChangeStatusRequest:
+    properties:
+      status_id:
+        minimum: 1
+        type: integer
+    required:
+    - status_id
+    type: object
+  feedback.CreateFeedbackRequest:
+    properties:
       description:
         maxLength: 5000
         type: string
-      duration_seconds:
-        description: до 1 года
-        maximum: 31536000
-        minimum: 0
+      key_id:
+        minimum: 1
         type: integer
-      place:
-        maxLength: 500
-        type: string
+      sender_id:
+        minimum: 1
+        type: integer
       title:
         maxLength: 500
         type: string
     required:
-    - date_started
+    - key_id
+    - sender_id
     - title
     type: object
-  events.Event:
+  feedback.Feedback:
     properties:
-      created_at:
+      assigned_at:
         type: string
-      date_started:
+      assignee_id:
+        type: integer
+      created_at:
         type: string
       description:
         type: string
-      duration_seconds:
-        type: integer
       id:
         type: integer
-      place:
+      key_id:
+        type: integer
+      resolved_at:
         type: string
+      resolved_by:
+        type: integer
+      sender_id:
+        type: integer
+      sender_name:
+        type: string
+      status_id:
+        type: integer
       title:
         type: string
     type: object
-  events.ListResponse:
+  feedback.ListResponse:
     properties:
       items:
         items:
-          $ref: '#/definitions/events.Event'
+          $ref: '#/definitions/feedback.Feedback'
         type: array
       limit:
         type: integer
@@ -110,19 +133,17 @@ definitions:
       total:
         type: integer
     type: object
-  events.UpdateEventRequest:
+  feedback.ModeratorDTO:
     properties:
-      date_started:
+      id:
+        type: integer
+      name:
         type: string
+    type: object
+  feedback.UpdateFeedbackRequest:
+    properties:
       description:
         maxLength: 5000
-        type: string
-      duration_seconds:
-        maximum: 31536000
-        minimum: 0
-        type: integer
-      place:
-        maxLength: 500
         type: string
       title:
         maxLength: 500
@@ -291,15 +312,17 @@ definitions:
       key_id:
         minimum: 1
         type: integer
-      sender_id:
+      rating:
+        description: Rating — от 1.0 до 5.0 с шагом 0.5 (шаг проверяет сервис).
+        maximum: 5
         minimum: 1
-        type: integer
+        type: number
       title:
         maxLength: 500
         type: string
     required:
     - key_id
-    - sender_id
+    - rating
     - title
     type: object
   reviews.ListResponse:
@@ -325,8 +348,16 @@ definitions:
         type: integer
       key_id:
         type: integer
+      moderated_at:
+        type: string
+      moderated_by:
+        type: integer
+      rating:
+        type: number
       sender_id:
         type: integer
+      sender_name:
+        type: string
       status_id:
         type: integer
       title:
@@ -343,6 +374,10 @@ definitions:
     type: object
   rooms.Availability:
     properties:
+      bookings:
+        items:
+          $ref: '#/definitions/rooms.Booking'
+        type: array
       date:
         description: YYYY-MM-DD
         type: string
@@ -363,6 +398,35 @@ definitions:
     x-enum-varnames:
     - StatusFree
     - StatusBusy
+  rooms.BookRoomRequest:
+    properties:
+      end_at:
+        type: string
+      start_at:
+        type: string
+    required:
+    - end_at
+    - start_at
+    type: object
+  rooms.Booking:
+    properties:
+      booked_by:
+        type: integer
+      booking_id:
+        type: string
+      end_at:
+        type: string
+      room_id:
+        type: integer
+      start_at:
+        type: string
+      status:
+        $ref: '#/definitions/rooms.AvailabilityStatus'
+      updated_at:
+        type: string
+      updated_by:
+        type: integer
+    type: object
   rooms.CreateRoomRequest:
     properties:
       building:
@@ -491,9 +555,6 @@ definitions:
       position:
         maxLength: 255
         type: string
-      room_id:
-        minimum: 1
-        type: integer
       user_id:
         minimum: 1
         type: integer
@@ -515,15 +576,6 @@ definitions:
       total:
         type: integer
     type: object
-  teachers.RoomRef:
-    properties:
-      building:
-        type: string
-      id:
-        type: integer
-      number:
-        type: string
-    type: object
   teachers.Teacher:
     properties:
       contacts:
@@ -540,8 +592,6 @@ definitions:
         type: string
       position:
         type: string
-      room:
-        $ref: '#/definitions/teachers.RoomRef'
       user_id:
         type: integer
     type: object
@@ -561,7 +611,7 @@ definitions:
       position:
         maxLength: 255
         type: string
-      room_id:
+      user_id:
         description: 0 → отвязать
         type: integer
     type: object
@@ -778,24 +828,17 @@ paths:
       summary: Обновление пары токенов
       tags:
       - auth
-  /events:
+  /feedback:
     get:
-      description: Публичный список с фильтрацией по датам и пагинацией. Если передан
-        ?upcoming=true и не задан from — подставляется текущее время.
       parameters:
-      - description: Начало диапазона (RFC3339 или YYYY-MM-DD)
+      - description: ID статуса
         in: query
-        name: from
-        type: string
-      - description: Конец диапазона (RFC3339 или YYYY-MM-DD). Для YYYY-MM-DD включает
-          весь день.
+        name: status_id
+        type: integer
+      - description: ID отправителя
         in: query
-        name: to
-        type: string
-      - description: Только будущие события (shorthand для from=now)
-        in: query
-        name: upcoming
-        type: boolean
+        name: sender_id
+        type: integer
       - description: Размер страницы
         in: query
         name: limit
@@ -810,60 +853,47 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/events.ListResponse'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/middleware.ErrorResponse'
+            $ref: '#/definitions/feedback.ListResponse'
         "500":
           description: Internal Server Error
           schema:
             $ref: '#/definitions/middleware.ErrorResponse'
-      summary: Список событий
+      summary: Список предложений
       tags:
-      - events
+      - feedback
     post:
       consumes:
       - application/json
+      description: Публичный роут (создание предложения доступно без авторизации).
       parameters:
-      - description: Данные события
+      - description: Данные предложения
         in: body
         name: request
         required: true
         schema:
-          $ref: '#/definitions/events.CreateEventRequest'
+          $ref: '#/definitions/feedback.CreateFeedbackRequest'
       produces:
       - application/json
       responses:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/events.Event'
+            $ref: '#/definitions/feedback.Feedback'
         "400":
           description: Bad Request
-          schema:
-            $ref: '#/definitions/middleware.ErrorResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/middleware.ErrorResponse'
-        "403":
-          description: Forbidden
           schema:
             $ref: '#/definitions/middleware.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
             $ref: '#/definitions/middleware.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Создать событие
+      summary: Создать предложение
       tags:
-      - events
-  /events/{id}:
+      - feedback
+  /feedback/{id}:
     delete:
       parameters:
-      - description: ID события
+      - description: ID предложения
         in: path
         name: id
         required: true
@@ -893,12 +923,12 @@ paths:
             $ref: '#/definitions/middleware.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Удалить событие
+      summary: Удалить предложение
       tags:
-      - events
+      - feedback
     get:
       parameters:
-      - description: ID события
+      - description: ID предложения
         in: path
         name: id
         required: true
@@ -909,44 +939,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/events.Event'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/middleware.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/middleware.ErrorResponse'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/middleware.ErrorResponse'
-      summary: Карточка события
-      tags:
-      - events
-    patch:
-      consumes:
-      - application/json
-      parameters:
-      - description: ID события
-        in: path
-        name: id
-        required: true
-        type: integer
-      - description: Поля для обновления
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/events.UpdateEventRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/events.Event'
+            $ref: '#/definitions/feedback.Feedback'
         "400":
           description: Bad Request
           schema:
@@ -969,9 +962,189 @@ paths:
             $ref: '#/definitions/middleware.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Обновить событие
+      summary: Предложение по ID
       tags:
-      - events
+      - feedback
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID предложения
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Поля для обновления
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/feedback.UpdateFeedbackRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/feedback.Feedback'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Обновить предложение
+      tags:
+      - feedback
+  /feedback/{id}/assign:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID предложения
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: ID модератора
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/feedback.AssignFeedbackRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/feedback.Feedback'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "409":
+          description: Предложение не в статусе New
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Назначить модератора и перевести предложение в работу
+      tags:
+      - feedback
+  /feedback/{id}/status:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID предложения
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Новый status_id
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/feedback.ChangeStatusRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/feedback.Feedback'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "409":
+          description: Недопустимый переход статуса
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Сменить статус предложения
+      tags:
+      - feedback
+  /feedback/moderators:
+    get:
+      description: Возвращает пользователей с ролью moderator для селекта назначения.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/feedback.ModeratorDTO'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Список модераторов
+      tags:
+      - feedback
   /notifications:
     get:
       parameters:
@@ -1555,7 +1728,7 @@ paths:
     post:
       consumes:
       - application/json
-      description: Публичный роут (создание отзыва доступно без авторизации).
+      description: Только для авторизованных пользователей. Автор берётся из JWT.
       parameters:
       - description: Данные отзыва
         in: body
@@ -1574,10 +1747,16 @@ paths:
           description: Bad Request
           schema:
             $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
             $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
       summary: Создать отзыв
       tags:
       - reviews
@@ -2019,6 +2198,85 @@ paths:
       summary: Изменить доступность комнаты
       tags:
       - rooms
+  /rooms/{id}/book:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID комнаты
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Интервал аренды RFC3339
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/rooms.BookRoomRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/rooms.Booking'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Арендовать аудиторию
+      tags:
+      - rooms
+  /rooms/{id}/bookings/{booking_id}:
+    delete:
+      parameters:
+      - description: ID комнаты
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: UUID брони
+        in: path
+        name: booking_id
+        required: true
+        type: string
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/rooms.Booking'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Отменить аренду аудитории
+      tags:
+      - rooms
   /teachers:
     get:
       parameters:
@@ -2030,10 +2288,6 @@ paths:
         in: query
         name: q
         type: string
-      - description: ID комнаты
-        in: query
-        name: room_id
-        type: integer
       - description: Размер страницы
         in: query
         name: limit

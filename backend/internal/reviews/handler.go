@@ -44,7 +44,12 @@ func (h *Handler) Router() http.Handler {
 
 	// Публичные
 	r.Get("/", h.list)
-	r.Post("/", h.create)
+
+	// Любой авторизованный пользователь может оставить отзыв.
+	r.Group(func(r chi.Router) {
+		r.Use(appMiddleware.AuthMiddleware(h.authVerifier))
+		r.Post("/", h.create)
+	})
 
 	// Модерация: reviews:write (reviews:admin и *:* тоже подходят).
 	r.Group(func(r chi.Router) {
@@ -62,17 +67,25 @@ func (h *Handler) Router() http.Handler {
 
 // CreateReview godoc
 // @Summary      Создать отзыв
-// @Description  Публичный роут (создание отзыва доступно без авторизации).
+// @Description  Только для авторизованных пользователей. Автор берётся из JWT.
 // @Tags         reviews
 // @Accept       json
 // @Produce      json
+// @Security     BearerAuth
 // @Param        request  body      reviews.CreateReviewRequest  true  "Данные отзыва"
 // @Success      201      {object}  reviews.Review
 // @Failure      400      {object}  middleware.ErrorResponse
+// @Failure      401      {object}  middleware.ErrorResponse
 // @Failure      500      {object}  middleware.ErrorResponse
 // @Router       /reviews [post]
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	claims, ok := appMiddleware.ClaimsFrom(ctx)
+	if !ok || claims == nil {
+		appMiddleware.WriteError(w, r, http.StatusUnauthorized, "unauthorized",
+			"Authentication required", nil)
+		return
+	}
 
 	var req CreateReviewRequest
 	if err := decodeJSONStrict(r, &req); err != nil {
@@ -85,7 +98,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	created, err := h.svc.Create(ctx, req)
+	created, err := h.svc.Create(ctx, claims.UserID, req)
 	if err != nil {
 		if errors.Is(err, ErrInvalidRating) {
 			appMiddleware.WriteError(w, r, http.StatusBadRequest, "validation_error",
@@ -149,7 +162,7 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 // @Success      200  {object}  reviews.ListResponse
 // @Failure      500  {object}  middleware.ErrorResponse
 // @Router       /reviews [get]
-func (h *Handler) writeList(w http.ResponseWriter, r *http.Request,fetch func(context.Context, ListFilter) (*ListResponse, error)) {
+func (h *Handler) writeList(w http.ResponseWriter, r *http.Request, fetch func(context.Context, ListFilter) (*ListResponse, error)) {
 	ctx := r.Context()
 	filter := ListFilter{}
 

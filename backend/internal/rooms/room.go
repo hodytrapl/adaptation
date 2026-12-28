@@ -33,6 +33,24 @@ type Availability struct {
 	Date      string             `json:"date"`   // YYYY-MM-DD
 	Status    AvailabilityStatus `json:"status"` // free | busy
 	UpdatedAt time.Time          `json:"updated_at"`
+	Bookings  []Booking          `json:"bookings,omitempty"`
+}
+
+// Booking — аренда аудитории на один интервал до 3 часов.
+type Booking struct {
+	BookingID string             `json:"booking_id"`
+	RoomID    int64              `json:"room_id"`
+	StartAt   time.Time          `json:"start_at"`
+	EndAt     time.Time          `json:"end_at"`
+	Status    AvailabilityStatus `json:"status"`
+	BookedBy  *int64             `json:"booked_by,omitempty"`
+	UpdatedBy *int64             `json:"updated_by,omitempty"`
+	UpdatedAt time.Time          `json:"updated_at"`
+}
+
+type BookRoomRequest struct {
+	StartAt string `json:"start_at" validate:"required"`
+	EndAt   string `json:"end_at" validate:"required"`
 }
 
 // CreateRoomRequest — DTO POST /api/v1/rooms.

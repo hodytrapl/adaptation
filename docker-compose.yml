@@ -11,6 +11,8 @@ services:
       interval: 2s
       timeout: 2s
       retries: 10
+    volumes:
+      - db-data:/var/lib/postgresql/data
 
   api:
     build: ./backend
@@ -19,9 +21,22 @@ services:
         condition: service_healthy
     environment:
       HTTP_PORT: 8080
+      DB_CONNECTION_MODE: direct
+      DIRECT_DATABASE_URL: postgresql://task:task@db:5432/task?sslmode=disable
       DATABASE_URL: postgresql://task:task@db:5432/task?sslmode=disable
       JWT_SECRET: dev-secret-min-32-bytes-long-padding
       ACCESS_TTL: 15m
       REFRESH_TTL: 720h
       MIGRATIONS_TABLE: schema_migrations
     ports: ["8080:8080"]
+
+  frontend:
+    image: nginx:1.27-alpine
+    depends_on:
+      - api
+    ports: ["5500:80"]
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+
+volumes:
+  db-data:

@@ -19,26 +19,17 @@ type fakeStore struct {
 	mu     sync.Mutex
 	nextID int64
 	items  map[int64]*Teacher
-	rooms  map[int64]*RoomRef
 }
 
 func newFakeStore() *fakeStore {
 	return &fakeStore{
 		nextID: 1,
 		items:  map[int64]*Teacher{},
-		rooms:  map[int64]*RoomRef{},
 	}
 }
 
 func (f *fakeStore) enrich(t *Teacher) *Teacher {
 	cp := *t
-	if cp.Room != nil && cp.Room.ID != 0 {
-		if r, ok := f.rooms[cp.Room.ID]; ok {
-			cp.Room = r
-		} else {
-			cp.Room = nil
-		}
-	}
 	return &cp
 }
 
@@ -69,9 +60,6 @@ func (f *fakeStore) List(_ context.Context, flt ListFilter) ([]Teacher, int, err
 	var out []Teacher
 	for _, t := range f.items {
 		if flt.Department != "" && t.Department != flt.Department {
-			continue
-		}
-		if flt.RoomID > 0 && (t.Room == nil || t.Room.ID != flt.RoomID) {
 			continue
 		}
 		if flt.Query != "" {
@@ -148,8 +136,6 @@ func (v *fakeVerifier) VerifyAccess(string) (*auth.Claims, error) {
 func setupRouter(t *testing.T, scopes []string) (http.Handler, *fakeStore) {
 	t.Helper()
 	store := newFakeStore()
-	store.rooms[1] = &RoomRef{ID: 1, Number: "A101", Building: "Main"}
-	store.rooms[2] = &RoomRef{ID: 2, Number: "B202", Building: "North"}
 
 	svc := NewService(store)
 	verifier := &fakeVerifier{claims: &auth.Claims{
@@ -253,37 +239,33 @@ func TestCreateTeacher_Validation(t *testing.T) {
 	}
 }
 
-func TestTeacher_RoomRef(t *testing.T) {
+func TestTeacher_UserIDCreateAndUpdate(t *testing.T) {
 	router, _ := setupRouter(t, []string{"teachers:write"})
 
-	t.Log("Step 1: Creating teacher linked to room ID=1")
 	rec := doJSON(t, router, http.MethodPost, "/",
-		`{"full_name":"Ivanov I.I.","department":"CS","position":"Professor","room_id":1}`)
+		`{"user_id":7,"full_name":"Ivanov I.I.","department":"CS","position":"Professor"}`)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("create: %d %s", rec.Code, rec.Body.String())
 	}
 	var created Teacher
-	_ = json.NewDecoder(rec.Body).Decode(&created)
-
-	if created.Room == nil {
-		t.Fatal("Expected embedded Room struct, got nil")
+	if err := json.NewDecoder(rec.Body).Decode(&created); err != nil {
+		t.Fatal(err)
 	}
-	if created.Room.Number != "A101" || created.Room.Building != "Main" {
-		t.Errorf("Room mismatch: %+v", created.Room)
+	if created.UserID == nil || *created.UserID != 7 {
+		t.Fatalf("user_id not set on create: %+v", created.UserID)
 	}
-	t.Logf("OK: Room attached: %s (%s)", created.Room.Number, created.Room.Building)
 
-	t.Logf("Step 2: Unlinking room via PATCH /%d with room_id=0", created.ID)
-	rec = doJSON(t, router, http.MethodPatch, "/"+itoa(created.ID), `{"room_id":0}`)
+	rec = doJSON(t, router, http.MethodPatch, "/"+itoa(created.ID), `{"user_id":0}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("unlink: %d %s", rec.Code, rec.Body.String())
 	}
 	var updated Teacher
-	_ = json.NewDecoder(rec.Body).Decode(&updated)
-	if updated.Room != nil {
-		t.Errorf("Expected room=nil after unlink, got: %+v", updated.Room)
+	if err := json.NewDecoder(rec.Body).Decode(&updated); err != nil {
+		t.Fatal(err)
 	}
-	t.Log("OK: Room unlinked (room=nil)")
+	if updated.UserID != nil {
+		t.Errorf("user_id should be nil after user_id=0, got %v", *updated.UserID)
+	}
 }
 
 func TestListTeachers_Public(t *testing.T) {
@@ -291,16 +273,16 @@ func TestListTeachers_Public(t *testing.T) {
 	pub := NewHandler(NewService(store), &fakeVerifier{}).Router()
 
 	t.Log("Seeding test data (3 teachers)...")
-	mk := func(name, dept string, roomID int64) {
-		payload := `{"full_name":"` + name + `","department":"` + dept + `","position":"P","room_id":` + itoa(roomID) + `}`
+	mk := func(name, dept string) {
+		payload := `{"full_name":"` + name + `","department":"` + dept + `","position":"P"}`
 		rec := doJSON(t, adminRouter, http.MethodPost, "/", payload)
 		if rec.Code != http.StatusCreated {
 			t.Fatalf("setup %s: %d %s", name, rec.Code, rec.Body.String())
 		}
 	}
-	mk("Ivanov I.I.", "CS", 1)
-	mk("Petrov P.P.", "CS", 2)
-	mk("Sidorov S.S.", "Math", 1)
+	mk("Ivanov I.I.", "CS")
+	mk("Petrov P.P.", "CS")
+	mk("Sidorov S.S.", "Math")
 
 	t.Run("no filter", func(t *testing.T) {
 		rec := doJSON(t, pub, http.MethodGet, "/", "")
@@ -319,16 +301,6 @@ func TestListTeachers_Public(t *testing.T) {
 		t.Logf("Found records for department=CS: %d (expected 2)", page.Total)
 		if page.Total != 2 {
 			t.Errorf("department filter: want 2, got %d", page.Total)
-		}
-	})
-
-	t.Run("filter by room_id=1", func(t *testing.T) {
-		rec := doJSON(t, pub, http.MethodGet, "/?room_id=1", "")
-		var page ListResponse
-		_ = json.NewDecoder(rec.Body).Decode(&page)
-		t.Logf("Found records for room_id=1: %d (expected 2)", page.Total)
-		if page.Total != 2 {
-			t.Errorf("room filter: want 2, got %d", page.Total)
 		}
 	})
 

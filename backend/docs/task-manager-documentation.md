@@ -7,17 +7,11 @@ Task manager documentation
 **Краткое описание:** серверная часть на Go для сайта учебного заведения: отзывы, вопросы и ответы с разделом FAQ, карта аудиторий, преподаватели, уведомления и учётные записи с разграничением прав.
  
 **Версия документа:** 1.0
-**Дата генерации:** 22.12.2026
+**Дата актуализации:** 28.12.2026
  
 ---
  
-> **Полнота исходных данных.** Переданный текст обрезан на лимите 300 тыс. символов (внутри `internal/teachers/handler_test.go`). В него не вошли:
->
-> - `internal/teachers/service.go`, `storage.go`, `teacher.go`;
-> - весь код `internal/users/`;
-> - содержимое всех файлов фронтенда (`Project Navigation v6/`).
->
-> Часть файлов отмечена как бинарные, и их содержимое недоступно: `0001_init.up.sql`, `rooms/room.go`, `notify/notification.go`, `events/event.go`. Сведения о них восстановлены только там, где это следует из остального кода.
+> Документ обновлён по состоянию backend и Docker-конфигурации на 28.12.2026.
  
 ## Содержание
 
@@ -65,12 +59,12 @@ flowchart LR
 ### 3.2 Структура репозитория
 
 ```text
-hodytrapl-adaptation/
-├── go.mod, go.sum              # модуль task-manager и зависимости
-├── cmd/task-server/main.go     # точка входа: конфиг, миграции, сборка модулей, HTTP-сервер
-├── docs/embed.go               # встраивание swagger.yaml в бинарный файл
-├── internal/
-│   ├── [DEPRECATED]/events/    # отключённый модуль мероприятий
+adaptation/
+├── backend/go.mod, backend/go.sum
+├── backend/cmd/task-server/main.go
+├── backend/docs/               # Swagger и технические документы
+├── backend/internal/
+│   ├── feedback/               # предложения и назначение модераторов
 │   ├── auth/                   # вход, токены, профиль
 │   ├── authz/                  # claims и проверка прав
 │   ├── config/                 # переменные окружения
@@ -81,13 +75,15 @@ hodytrapl-adaptation/
 │   ├── rooms/                  # аудитории и их занятость
 │   ├── sql/                    # миграции и их запуск
 │   ├── teachers/               # преподаватели
-│   └── users/                  # пользователи (код не передан)
-└── Project Navigation v6/      # фронтенд: HTML, CSS, JavaScript
-    ├── admin-panel/            # административная панель
-    ├── assets/                 # шрифты, иконки, изображения
-    ├── pages/                  # страницы сайта
-    ├── scripts/                # api, pages, ui, utils
-    └── styles/                 # общие стили и стили страниц
+│   └── users/                  # пользователи
+├── frontend/                   # статический frontend
+│   ├── admin-panel/
+│   ├── pages/
+│   ├── scripts/
+│   └── styles/
+├── docker-compose.yml
+├── start-project.bat
+└── stop-project.bat
 ```
 
 ### 3.3 Конфигурация и запуск
@@ -96,7 +92,12 @@ hodytrapl-adaptation/
 
 | Переменная | По умолчанию | Назначение |
 | :--- | :--- | :--- |
-| `DATABASE_URL` | нет, обязательна | Строка подключения к PostgreSQL |
+| `DB_CONNECTION_MODE` | `direct` | Режим подключения: `direct`, `pooler`, `transaction` |
+| `DIRECT_DATABASE_URL` | пусто | Прямое PostgreSQL-подключение |
+| `DATABASE_URL` | пусто | Совместимое имя прямого подключения |
+| `POOL_DATABASE_URL` | пусто | Session/pooler-подключение, например Supabase PgBouncer |
+| `TRANSACTION_DATABASE_URL` | пусто | Transaction pooler-подключение |
+| `MIGRATION_DATABASE_URL` | прямое подключение | Отдельная строка для миграций |
 | `HTTP_PORT` | `8080` | Порт сервера |
 | `JWT_SECRET` | пустая строка | Секрет подписи access-токенов |
 | `ACCESS_TTL` | `15m` | Срок жизни access-токена |
@@ -104,13 +105,34 @@ hodytrapl-adaptation/
 | `MIGRATE_TIMEOUT` | `30s` | Таймаут проверки связи перед миграциями |
 | `MIGRATIONS_TABLE` | `schema_migrations` | Таблица версий миграций |
 
+#### Настройка подключения к PostgreSQL
+
+Скопируйте `.env.example` в `backend/.env`, затем выберите один режим в
+`DB_CONNECTION_MODE`:
+
+- `direct` — заполните `DIRECT_DATABASE_URL`;
+- `pooler` — заполните `POOL_DATABASE_URL`;
+- `transaction` — заполните `TRANSACTION_DATABASE_URL`.
+
+Для миграций по возможности задайте отдельный `MIGRATION_DATABASE_URL`
+с прямым или session-pooler подключением. Не используйте transaction pooler
+для миграций, если поставщик требует постоянную PostgreSQL-сессию.
+
+Значения вида `[PASSWORD]`, `[HOST]`, `[PROJECT_REF]` и `[REGION]` являются
+только примерами и должны быть заменены на реальные параметры базы данных.
+Файл `backend/.env` игнорируется Git и не должен попадать в репозиторий.
+Пароли нужно хранить только локально или в секретах запуска/хостинга.
+
 ```bash
 go run ./cmd/task-server
 ```
 
-Swagger UI доступен по пути `/swagger/index.html`. Сборке нужен файл `docs/swagger.yaml`: на него ссылается `embed.go`, но в переданном дереве его нет.
+Swagger UI доступен по пути `/swagger/index.html`.
 
-`Dockerfile`, `docker-compose.yml` и конфигурация CI/CD в предоставленной кодовой базе не обнаружены.
+Для полного запуска доступен Docker Compose:
+`docker compose up --build -d`. Он запускает PostgreSQL, backend и nginx
+для frontend. На Windows также доступны `start-project.bat` и
+`stop-project.bat`.
 
 ## 4. Технологический стек
 
@@ -130,7 +152,7 @@ Swagger UI доступен по пути `/swagger/index.html`. Сборке н
 | Конфигурация | `joho/godotenv` | Чтение `.env` |
 | Документация API | `swaggo/swag`, `swaggo/http-swagger/v2` | Аннотации и Swagger UI |
 | Тестирование | `testing`, `net/http/httptest` | Тесты обработчиков с хранилищами в памяти |
-| Инфраструктура/DevOps | В предоставленной кодовой базе не обнаружено | |
+| Инфраструктура/DevOps | Docker Compose, nginx, PostgreSQL, Windows BAT и PowerShell | Локальный запуск всего проекта |
 | Сторонние API | В серверном коде не обнаружено | |
 
 ## 5. Архитектура и устройство Backend
@@ -184,10 +206,10 @@ Swagger UI доступен по пути `/swagger/index.html`. Сборке н
 | Роль | Права после всех миграций |
 | :--- | :--- |
 | `super-admin` | `*:*` |
-| `admin` | `feedback:admin`, `map:admin`, `teachers:admin`, `events:admin` |
-| `moderator` | `read` и `write` для `feedback`, `map`, `teachers`, `events` |
-| `client` | `feedback:write`, `map:read`, `teachers:read`, `events:read` |
-| `teacher` | `feedback:write`, `map:read`, `teachers:read`, `events:read` |
+| `admin` | `feedback:admin`, `reviews:admin`, `map:admin`, `teachers:admin`, `events:admin`, `users:admin` |
+| `moderator` | `feedback` и `reviews` read/write, `map`, `teachers`, `events` read/write |
+| `client` | `feedback:read`, `reviews:read`, `map:read`, `teachers:read`, `events:read` |
+| `teacher` | `feedback:read`, `reviews:read`, `map:read`, `teachers:read`, `events:read` |
 
 **Жизненный цикл приложения:** загрузка конфигурации → миграции → пул соединений → сборка модулей → запуск воркера и сервера. По `SIGINT` или `SIGTERM` сервер до 10 с завершает текущие запросы, затем останавливает фоновые задачи. Пароль в строке подключения маскируется в логе.
 
@@ -218,31 +240,41 @@ Swagger UI доступен по пути `/swagger/index.html`. Сборке н
 
 #### reviews
 
-- **Функции:** `Create`, `Get`, `List`, `Update`, `Delete`, `ChangeStatus`, `Assign`, `ListModerators`, `RunStaleWatcher`.
-- **Связи:** уведомления отправляются через интерфейс `Notifier`.
+- Список публично содержит только отзывы со статусом `resolved`.
+- Создание доступно любому авторизованному пользователю; `sender_id` берётся из JWT.
+- Модерация доступна пользователям с `reviews:write`, `reviews:admin` или `*:*`.
+- Модераторные маршруты `GET /reviews/{id}`, `/moderation`, изменения и смена статуса защищены scope.
+- Поддерживает CAS по прежнему статусу.
 - **Статусы:**
 
 ```mermaid
 stateDiagram-v2
     [*] --> new
-    new --> in_progress: назначение или смена статуса
-    new --> rejected: feedback admin
-    in_progress --> resolved: исполнитель или super-admin
-    in_progress --> rejected: исполнитель или super-admin
+    new --> in_progress
+    new --> resolved
+    new --> rejected
+    in_progress --> resolved
+    in_progress --> rejected
     resolved --> [*]
     rejected --> [*]
 ```
 
-- `Assign` требует права `feedback:admin`, отзыва в статусе `new` и пользователя с ролью `moderator`.
-- Смена статуса выполняется с проверкой прежнего значения, что защищает от одновременных изменений.
-- Переход `new → in_progress` через `/status` отклоняется тестами с кодом 409, хотя таблица `StatusTransitions` его разрешает (см. раздел 5.6).
+- При переходе в `resolved` или `rejected` заполняются `moderated_at` и `moderated_by`.
 
-**Фоновый воркер:** при старте и затем раз в час ищет отзывы в статусе `new` старше 5 дней, по которым ещё не было уведомления. Он отправляет уведомление **автору** и заполняет `notified_at`. Статус отзыва не меняется.
+#### feedback
+
+- Публично доступны создание и список предложений.
+- Получение, изменение, удаление и смена статуса требуют `feedback:write`.
+- Назначение модератора и список модераторов требуют `feedback:admin`.
+- Назначение переводит предложение из `new` в `in_progress`, устанавливает `assignee_id` и `assigned_at`.
+- Переход `new → in_progress` недоступен через `/status`; используется `/assign`.
+- Решённые и отклонённые предложения являются терминальными.
+- Воркер раз в час ищет старые предложения и отправляет уведомление автору.
 
 #### notify
 
 - **Функции:** `Notify`, `List`, `MarkRead`.
-- **Адаптер:** `ReviewsAdapter` реализует `reviews.Notifier`. `ReviewCreated` пока ничего не делает, `ReviewStale` создаёт уведомление.
+- Адаптеры связывают уведомления с stale-событиями feedback/reviews.
 - **Защита:** чужое уведомление неотличимо от несуществующего (404).
 
 #### qa
@@ -254,17 +286,24 @@ stateDiagram-v2
 
 #### rooms
 
-- **Функции:** `Create`, `Get`, `List`, `Update`, `Delete`, `GetAvailability`, `SetAvailability`.
-- Если на дату нет записи, аудитория считается свободной (`free`).
+- Поддерживаются CRUD комнат, просмотр занятости и бронирование интервалов.
+- Аренда ограничена 3 часами и не должна пересекаться с активной бронью.
+- Владелец брони может отменить её; администратор и super-admin могут отменить чужую.
+- Отмена записывается как `status='free'` и обновляет `updated_by`.
 - Фильтры: корпус и этаж. Размер страницы по умолчанию 100, максимум 500.
 
 #### teachers
 
-По обработчику и тестам: список с фильтрами по кафедре, ФИО и аудитории; создание, изменение и удаление карточки. Карточка содержит ФИО, кафедру, должность, контакты, фото и аудиторию. `room_id: 0` при изменении отвязывает аудиторию. Код сервиса и хранилища не передан.
+Список с фильтрами по кафедре и ФИО; создание, изменение и удаление карточки.
+Карточка содержит опциональную связь `user_id`, ФИО, кафедру, должность,
+контакты, фото. Привязка к аудитории отсутствует.
 
 #### users
 
-Модуль подключён по пути `/api/v1/users` и получает `auth.Service` для проверки токенов. Его код не передан, поэтому маршруты и логика не описаны.
+Модуль полностью закрыт ролью `super-admin`.
+Поддерживает список с фильтрами, справочник ролей, создание, получение,
+обновление и удаление учётных записей. Нельзя удалить самого себя или
+пользователя с зависимыми данными.
 
 #### events (отключён)
 
@@ -280,19 +319,24 @@ stateDiagram-v2
 | `POST /auth/refresh` | все (нужен refresh-токен) | Новая пара токенов |
 | `POST /auth/logout` | все (нужен refresh-токен) | Выход |
 | `GET /auth/me` | вошедший | Профиль |
-| `GET /reviews` | все | Список отзывов |
-| `POST /reviews` | все | Создать отзыв |
-| `GET /reviews/{id}` | `feedback:write` | Один отзыв |
-| `PATCH /reviews/{id}` | `feedback:write` | Изменить |
-| `DELETE /reviews/{id}` | `feedback:write` | Удалить |
-| `POST /reviews/{id}/status` | `feedback:write` и правила переходов | Сменить статус |
-| `GET /reviews/moderators` | `feedback:admin` | Список модераторов |
-| `POST /reviews/{id}/assign` | `feedback:admin` | Назначить модератора |
+| `GET /reviews` | все | Только одобренные отзывы |
+| `POST /reviews` | вошедший | Создать отзыв; автор берётся из JWT |
+| `GET /reviews/moderation` | `reviews:write` или выше | Список отзывов для модерации |
+| `GET /reviews/{id}`, `PATCH /reviews/{id}`, `DELETE /reviews/{id}` | `reviews:write` или выше | Просмотр и управление отзывом |
+| `POST /reviews/{id}/status` | `reviews:write` или выше | Сменить статус и выполнить модерацию |
+| `GET /feedback` | все | Список предложений |
+| `POST /feedback` | все | Создать предложение |
+| `GET /feedback/{id}`, `PATCH /feedback/{id}`, `DELETE /feedback/{id}` | `feedback:write` или выше | Управление предложением |
+| `POST /feedback/{id}/status` | `feedback:write` или выше | Сменить статус |
+| `GET /feedback/moderators` | `feedback:admin` или выше | Список модераторов |
+| `POST /feedback/{id}/assign` | `feedback:admin` или выше | Назначить модератора |
 | `GET /rooms`, `GET /rooms/{id}` | все | Аудитории |
 | `GET /rooms/{id}/availability` | все | Занятость на дату |
 | `POST /rooms` | `map:write` | Создать аудиторию |
 | `PATCH /rooms/{id}`, `DELETE /rooms/{id}` | `map:write` | Изменить или удалить |
-| `PATCH /rooms/{id}/availability` | `map:write` | Задать `free` или `busy` |
+| `PATCH /rooms/{id}/availability` | `map:write` | Совместимый способ изменить занятость |
+| `POST /rooms/{id}/book` | вошедший | Забронировать интервал до 3 часов |
+| `DELETE /rooms/{id}/bookings/{booking_id}` | владелец, admin или super-admin | Отменить бронь |
 | `GET /teachers`, `GET /teachers/{id}` | все | Преподаватели |
 | `POST /teachers` | `teachers:write` | Создать карточку |
 | `PATCH /teachers/{id}`, `DELETE /teachers/{id}` | `teachers:write` | Изменить или удалить |
@@ -306,10 +350,13 @@ stateDiagram-v2
 | `PUT /qa/categories/{id}`, `DELETE /qa/categories/{id}` | `qa:manage` | Переименовать или удалить |
 | `GET /notifications` | вошедший | Свои уведомления |
 | `PATCH /notifications/{id}/read` | вошедший | Отметить прочитанным |
+| `GET /users`, `GET /users/{id}`, `GET /users/roles` | `super-admin` | Список, карточка и роли пользователей |
+| `POST /users` | `super-admin` | Создать пользователя |
+| `PATCH /users/{id}`, `DELETE /users/{id}` | `super-admin` | Изменить или удалить пользователя |
 
 ### 5.4 База данных
 
-**СУБД:** PostgreSQL. Полная схема первой миграции недоступна, поэтому поля ниже восстановлены по запросам и тестовым данным.
+**СУБД:** PostgreSQL.
 
 | Таблица | Ключевые поля | Назначение |
 | :--- | :--- | :--- |
@@ -317,14 +364,15 @@ stateDiagram-v2
 | `scopes` | `name`, `module`, `action` | Справочник прав |
 | `users` | `id`, `login`, `password`, `name`, `passport`, `img_photo`, `data` (JSONB), `role_id`, `scopes[]` | Учётные записи |
 | `refresh_tokens` | `user_id`, `token_hash`, `expires_at`, `revoked_at`, `user_agent`, `ip` | Сессии |
-| `statuses` | `id`, `name` | Статусы отзывов |
-| `reviews` | `key_id`, `sender_id`, `title`, `description`, `status_id`, `assignee_id`, `assigned_at`, `resolved_at`, `resolved_by`, `notified_at` | Отзывы |
+| `statuses` | `id`, `name` | Статусы feedback/reviews |
+| `feedback` | `key_id`, `sender_id`, `title`, `description`, `status_id`, `assignee_id`, `assigned_at`, `resolved_at`, `resolved_by`, `notified_at` | Предложения |
+| `reviews` | `key_id`, `sender_id`, `title`, `rating`, `description`, `status_id`, `moderated_at`, `moderated_by` | Отзывы |
 | `qa_a` | `key_id`, `sender_id`, `content`, `answer`, `answered_at` | Вопросы и ответы |
 | `question_categories` | `id`, `name` | Категории FAQ |
 | `faq` | `question_id` (уникален), `category_id` | Публичные вопросы |
 | `map_build` | `number`, `floor`, `building`, `coordinates` (POINT), `description` | Аудитории |
-| `room_availability` | `room_id` + `date` (ключ), `status`, `updated_by` | Занятость |
-| `teachers` | `full_name`, `department`, `position`, `contacts` (JSONB), `photo_url`, `room_id`, `user_id` | Преподаватели |
+| `room_availability` | `room_id`, `booking_id`, `start_at`, `end_at`, `status`, `booked_by`, `updated_by`, `updated_at` | Брони аудиторий |
+| `teachers` | `full_name`, `department`, `position`, `contacts` (JSONB), `photo_url`, `user_id` | Преподаватели |
 | `notifications` | `user_id`, `kind`, `payload` (JSONB), `read_at` | Уведомления |
 | `events` | `title`, `description`, `date_started`, `duration`, `place` | Мероприятия |
 | `responders` | `responder_id`, `client_id` | Связки «преподаватель — клиент»; в переданном Go-коде не используется |
@@ -336,13 +384,14 @@ erDiagram
     roles ||--o{ users : "role_id"
     users ||--o{ refresh_tokens : "user_id"
     users ||--o{ notifications : "user_id"
-    users ||--o{ reviews : "sender, assignee"
+    users ||--o{ feedback : "sender"
+    users ||--o{ reviews : "sender"
     users ||--o{ qa_a : "sender_id"
     users |o--o| teachers : "user_id"
-    map_build ||--o{ teachers : "room_id"
     map_build ||--o{ room_availability : "room_id"
     qa_a ||--o| faq : "question_id"
     question_categories ||--o{ faq : "category_id"
+    statuses ||--o{ feedback : "status_id"
     statuses ||--o{ reviews : "status_id"
 ```
 
@@ -358,21 +407,22 @@ erDiagram
 | 0002 | Роли, статусы, категории |
 | 0003 | Права ролей |
 | 0004 | Роли и refresh-токены |
-| 0005 | Занятость аудиторий |
+| 0005 | Интервалы бронирования аудиторий |
 | 0006 | Преподаватели |
-| 0007 | Связь преподавателя с учётной записью |
-| 0008 | Ответы на вопросы |
+| 0007 | Дополнительные данные преподавателей |
+| 0008 | Workflow вопросов и FAQ |
 | 0009 | Уведомления |
-| 0010 | Учётная запись `superadmin` |
-| 0011 | Тестовые данные |
-| 0012 | Назначение и решение отзывов |
+| 0010 | Тестовые данные |
+| 0011 | Назначение feedback-модератора |
+| 0012 | Поля модерации отзывов |
+| 0013 | Обновление scopes отзывов |
 
 ### 5.5 Паттерны и подходы бэкенда
 
 - **Layered Architecture** — разделение на Handler, Service и Store в модулях.
 - **Repository** — интерфейс `Store` и реализация `pgStore` скрывают SQL.
 - **Dependency Injection** — зависимости передаются через конструкторы в `main.go`.
-- **Adapter** — `ReviewsAdapter` связывает `notify` с интерфейсом `reviews.Notifier`.
+- **Adapter** — `FeedbackAdapter` связывает stale-события feedback с сервисом уведомлений.
 - **Middleware (цепочка обработчиков)** — логирование, права, лимиты.
 - **REST** — ресурсы, HTTP-методы и коды состояния.
 - **DTO** — отдельные структуры запросов и ответов.
@@ -385,38 +435,36 @@ erDiagram
 
 ### 5.6 Замеченные риски и расхождения
 
-Выводы сделаны по чтению кода; сервер и тесты не запускались.
+Раздел актуализирован после проверки модулей тестами.
 
 **Критичные:**
 
-1. **Любой клиент может изменить или удалить чужой отзыв.** У ролей `client` и `teacher` есть `feedback:write`, это же право защищает `PATCH` и `DELETE /reviews/{id}`, а владелец отзыва не проверяется.
-2. **Тестовые учётные записи создаются в любой среде.** Миграции 0010 и 0011 добавляют `superadmin`, `admin_test` и другие с одним и тем же хэшем пароля, записанным в репозитории.
-3. **Автора отзыва можно подделать.** `POST /reviews` открыт всем и берёт `sender_id` из тела запроса.
+1. **Тестовые учётные записи создаются миграциями в общей среде.** Перед production-запуском проверьте и отключите или замените тестовые credentials.
+2. **Бизнес-роли создания отзыва требуют явного решения.** Маршрут авторизованного создания проверяет JWT, но не ограничен конкретной ролью.
+3. **Проверьте согласованность бронирований с реальной БД.** Старый PATCH-доступности не заменяет основную интервалную модель бронирования.
 
 **Важные:**
 
-4. `GET /reviews` без авторизации отдаёт тексты отзывов и имена авторов, тогда как `GET /reviews/{id}` защищён.
-5. `JWT_SECRET` не проверяется на пустоту при старте.
+4. Публичный список отзывов отдаёт только одобренные записи.
+5. `JWT_SECRET` должен задаваться боевой средой и проверяться явно.
 6. Паспортные данные в тестовых записях хранятся в поле `passport` открытым текстом.
 7. Отзыв refresh-токена и выдача нового не объединены в одну атомарную операцию: два параллельных запроса могут оба пройти.
 8. Заголовку `X-Forwarded-For` доверяют без проверки прокси.
 
 **Расхождения:**
 
-9. Комментарии говорят, что воркер переводит старые отзывы в `in_progress`, а код только уведомляет.
-10. В `StatusTransitions` переход `new → in_progress` разрешён, а тест ожидает для `/status` код 409. `ChangeStatus` в переданном виде вернул бы администратору успех, так что этот тестовый случай, вероятно, не проходит.
-11. `MeResponse.TeacherID` объявлен, но не заполняется.
-12. Имя каталога `[DEPRECATED]` содержит недопустимые для пути импорта Go символы и может мешать командам вида `go test ./...`.
+9. Поведение stale-watcher нужно проверять в production-базе и в тестах с реальным notifier.
+10. `MeResponse.TeacherID` требует отдельной проверки актуальности.
 
 ## 6. Архитектура и устройство Frontend
 
-Фронтенд в репозитории есть (`Project Navigation v6/`), но **содержимое его файлов не передано**. Ниже перечислено только то, что видно по именам файлов.
+Фронтенд расположен в папке `frontend/` и сервируется nginx либо локальным HTTP-сервером.
 
 ### 6.1 Общая архитектура фронтенда
 
 Набор HTML-страниц с отдельными CSS и JavaScript. Файлы конфигурации сборщика или `package.json` не обнаружены.
 
-| Часть | Файлы | Предполагаемое назначение по именам |
+| Часть | Файлы | Назначение |
 | :--- | :--- | :--- |
 | Сеть | `scripts/api/`, `admin-panel/scripts/api/` | Обращения к серверу |
 | Роутинг админ-панели | `core/router.js` | Переходы между разделами |
@@ -471,12 +519,18 @@ erDiagram
 3. Дождаться ответа главного администратора.
 4. Открыть список своих вопросов и прочитать ответ. Отдельное сообщение о нём пока не приходит.
 
-**Что происходит с отзывом:**
+**Что происходит с предложением (feedback):**
 
-1. Отзыв получает отметку «новый».
-2. Администратор назначает ответственного, и отзыв переходит «в работу».
-3. Отзыв отмечается как решённый или отклонённый.
-4. Если он пять дней остаётся новым, автор получает напоминание об этом в системе.
+1. Предложение получает статус `new`.
+2. Администратор назначает модератора, после чего статус становится `in_progress`.
+3. Назначенный модератор или super-admin переводит предложение в терминальный статус.
+4. Старые непроработанные предложения могут вызвать stale-уведомление автору.
+
+**Что происходит с отзывом (reviews):**
+
+1. Авторизованный пользователь создаёт отзыв; автор берётся из JWT.
+2. Отзыв попадает в модерацию со статусом `new`.
+3. Модератор может перевести его в работу, одобрить или отклонить.
 
 ### 7.3 Как устроено внутри
 

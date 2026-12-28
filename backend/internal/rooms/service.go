@@ -5,6 +5,15 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"task-manager/internal/authz"
+)
+
+var (
+	ErrInvalidBooking   = errors.New("rooms: invalid booking")
+	ErrBookingConflict  = errors.New("rooms: booking conflict")
+	ErrBookingNotFound  = errors.New("rooms: booking not found")
+	ErrBookingForbidden = errors.New("rooms: booking forbidden")
 )
 
 type Service struct {
@@ -109,4 +118,36 @@ func (s *Service) SetAvailability(ctx context.Context, roomID int64, date time.T
 		return nil, err
 	}
 	return s.store.SetAvailability(ctx, roomID, date, status, updatedBy)
+}
+
+func (s *Service) Book(ctx context.Context, roomID int64, startAt, endAt time.Time, claims *authz.Claims) (*Booking, error) {
+	if _, err := s.store.GetByID(ctx, roomID); err != nil {
+		return nil, err
+	}
+	duration := endAt.Sub(startAt)
+	if !startAt.Before(endAt) {
+		return nil, fmt.Errorf("%w: end_at must be after start_at", ErrInvalidBooking)
+	}
+	if duration > 3*time.Hour {
+		return nil, fmt.Errorf("%w: duration exceeds 3 hours", ErrInvalidBooking)
+	}
+	booking, err := s.store.Book(ctx, roomID, startAt, endAt, claims.UserID)
+	if err != nil {
+		return nil, err
+	}
+	return booking, nil
+}
+
+func (s *Service) CancelBooking(ctx context.Context, roomID int64, bookingID string, claims *authz.Claims) (*Booking, error) {
+	booking, err := s.store.GetBooking(ctx, roomID, bookingID)
+	if err != nil {
+		return nil, err
+	}
+	isOwner := booking.BookedBy != nil && *booking.BookedBy == claims.UserID
+	isAdmin := claims.Role == "admin" || claims.Role == "super-admin" ||
+		claims.HasScope("map:admin") || claims.HasScope("*:*")
+	if !isOwner && !isAdmin {
+		return nil, ErrBookingForbidden
+	}
+	return s.store.CancelBooking(ctx, roomID, bookingID, claims.UserID)
 }

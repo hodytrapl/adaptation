@@ -66,7 +66,7 @@ func main() {
 
 	// 1) Миграции — до всей инициализации
 	if err := sqlstore.RunUp(sqlstore.Config{
-		DSN:             cfg.DatabaseURL,
+		DSN:             cfg.MigrationDatabaseURL,
 		Timeout:         cfg.MigrateTimeout,
 		MigrationsTable: cfg.MigrationsTable,
 	}); err != nil {
@@ -175,7 +175,8 @@ func main() {
 		log.Fatalf("listen: %v", err)
 	}
 
-	log.Printf("server starting addr=%s db=%s", srv.Addr, redactDSN(cfg.DatabaseURL))
+	log.Printf("server starting addr=%s db_mode=%s db=%s",
+		srv.Addr, cfg.DatabaseConnectionMode, redactDSN(cfg.DatabaseURL))
 
 	serverErrCh := make(chan error, 1)
 	go func() {
